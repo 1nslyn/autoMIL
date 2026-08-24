@@ -26,6 +26,11 @@ from automil.activity_hooks import (
 )
 from automil.cells.state import make_cell_id, normalize_mil_model
 
+from autobench.pipeline.config import (
+    ADAPTER_SURVIVAL_LOSSES,
+    arm_admits_survival_loss,
+)
+
 #: 7 adds the per-cell companion guard. The CAMPAIGN_ID deliberately does NOT
 #: move with it: this is the same 130-cell campaign under the same training
 #: protocol, and bumping it would mean editing an analysis plan whose whole
@@ -215,6 +220,12 @@ SUBMIT_CLOCK_SKEW_TOLERANCE_SECONDS = 120
 # benchmarks/tests/test_campaign_identity_locks.py), so the union cannot
 # false-lock another arm's legitimate knob.
 EXPECTED_ALLOWED_OVERRIDE_OPTIONS = ("--hparams", "--policy-variant")
+
+#: Survival cells additionally expose the head selector. The option is
+#: campaign-owned rather than template-declared because its value menu is
+#: per-arm: a template is per-dataset and cannot know that cox has no
+#: trainer on DTFD or on CLAM's multi-branch head.
+HEAD_SELECTOR_OPTION = "--survival_loss"
 EXPECTED_IDENTITY_LOCKED_HPARAMS = (
     "no_inst_cluster", "bag_weight",  # clam defining-loss switches
     "model_size",                     # clam attention-width preset
@@ -414,6 +425,33 @@ def file_sha256(path: Path) -> str:
 def _dataset_config_path(repo_root: Path, dataset: str) -> Path:
     source = "cptac" if dataset.startswith("cptac_") else "tcga"
     return repo_root / "benchmarks" / "datasets" / source / f"{dataset}.yaml"
+
+
+def _override_surface(
+    cell: Mapping[str, Any],
+) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]]]:
+    """The run-command options this cell's agent may pass, and their values.
+
+    A classification cell has no head to choose. A survival cell may move
+    between the objectives ITS OWN arm can train: ``arm_admits_survival_loss``
+    is the single authority, so the menu can never offer a combination the grid
+    refuses -- cox on DTFD would be rejected at runtime anyway, and an attempt
+    spent on a guaranteed rejection is an attempt stolen from the budget.
+
+    mse/mae are absent by construction: they are outside
+    ``ADAPTER_SURVIVAL_LOSSES`` because they drop censoring, which is not a
+    recipe choice to leave to search.
+    """
+    if cell["survival_loss"] is None:
+        return EXPECTED_ALLOWED_OVERRIDE_OPTIONS, {}
+    menu = tuple(sorted(
+        loss for loss in ADAPTER_SURVIVAL_LOSSES
+        if arm_admits_survival_loss(cell["framework"], cell["model"], loss)
+    ))
+    return (
+        EXPECTED_ALLOWED_OVERRIDE_OPTIONS + (HEAD_SELECTOR_OPTION,),
+        {HEAD_SELECTOR_OPTION: menu},
+    )
 
 
 def _policy_template_path(repo_root: Path, dataset: str) -> Path:
@@ -1034,6 +1072,16 @@ def materialize_discovery_cells(
         config["files"] = {
             "editable": [f"{adir_rel}/variants/_policies/*.py"],
         }
+        # Campaign-owned, template-independent, audited below: the template is
+        # per-dataset and cannot know which objectives THIS cell's arm can
+        # train. Written here so one function decides it and the audit checks
+        # the same function's answer.
+        options, values = _override_surface(cell)
+        registry = config.setdefault("registry", {})
+        registry["allowed_override_options"] = list(options)
+        registry["allowed_override_values"] = {
+            option: list(menu) for option, menu in values.items()
+        }
         config["run"] = {
             "script": None,
             "command": cell["commands"]["discovery"],
@@ -1288,6 +1336,7 @@ def audit_materialized_campaign(
                     f"{cell.get('guard')!r}"
                 )
         policy = load_candidate_policy(adir)
+        expected_options, expected_values = _override_surface(cell)
         expected_editable = (
             f"{adir.relative_to(repo_root).as_posix()}/variants/_policies/*.py",
         )
@@ -1298,8 +1347,15 @@ def audit_materialized_campaign(
             # A4: assert the VALUES, not template fidelity — materialize already
             # guarantees fidelity; the hole worth closing is a template that
             # silently lost a lock (or an override option) before the regen.
-            or sorted(policy.allowed_override_options)
-            != sorted(EXPECTED_ALLOWED_OVERRIDE_OPTIONS)
+            or sorted(policy.allowed_override_options) != sorted(expected_options)
+            or {
+                option: tuple(sorted(menu))
+                for option, menu in policy.allowed_override_values
+            }
+            != {
+                option: tuple(sorted(menu))
+                for option, menu in expected_values.items()
+            }
             or sorted(policy.identity_locked_hparams)
             != sorted(EXPECTED_IDENTITY_LOCKED_HPARAMS)
         ):

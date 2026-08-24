@@ -25,6 +25,7 @@ import time
 
 import numpy as np
 import torch
+from torch import nn
 
 from autobench import LIB_ROOT
 from autobench.pipeline.determinism import seed_everything as _seed_everything
@@ -38,13 +39,13 @@ from autobench.pipeline.evaluate import (
     write_survival_predictions_csv,
 )
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.survival_heads import build_loss, risk_from_logits
 
 # The framework-agnostic survival core lives under the vendored nnMIL tree;
 # import it adapter -> lib (the normal autobench direction).
 if str(LIB_ROOT) not in sys.path:
     sys.path.insert(0, str(LIB_ROOT))
 from nnMIL.training.losses.survival_loss import survival_c_index  # noqa: E402
-from nnMIL.training.losses.survival_loss_nll import NLLSurvLoss  # noqa: E402
 
 
 def _event_time_bin_edges(times, statuses, n_bins: int) -> np.ndarray:
@@ -65,13 +66,6 @@ def _event_time_bin_edges(times, statuses, n_bins: int) -> np.ndarray:
 def _time_to_bin(time_val: float, edges: np.ndarray) -> int:
     b = int(np.digitize([time_val], edges[1:-1])[0])
     return int(np.clip(b, 0, len(edges) - 2))
-
-
-def _nllsurv_risk(logits: torch.Tensor) -> torch.Tensor:
-    """Scalar risk from nllsurv hazard logits ``(B, n_bins)`` — lower predicted
-    survival = higher risk, oriented like the cox score (higher = earlier event)."""
-    survival = torch.cumprod(1 - torch.sigmoid(logits), dim=1)
-    return -survival.sum(dim=1)
 
 
 def _pseudo_bag_forward_survival(
@@ -127,7 +121,7 @@ def _train_one_epoch_survival(
     slides: list[DTFDSurvivalSlide],
     edges: np.ndarray,
     cfg: DTFDConfig,
-    loss_fn: NLLSurvLoss,
+    loss_fn: nn.Module,
     opt0: torch.optim.Optimizer,
     opt1: torch.optim.Optimizer,
     device: torch.device,
@@ -177,7 +171,7 @@ def _slide_survival_logits(
     """Tier-2 raw hazard logits ``(1, n_bins)`` for one slide (AFS distillation).
 
     Mirrors ``dtfd/eval.py::_slide_prob`` but returns raw logits (no final
-    softmax) since ``_nllsurv_risk`` needs sigmoid hazards, not class probs.
+    softmax) since the hazard risk needs sigmoid hazards, not class probs.
     """
     feats = features.to(device)
     mid_feat = bundle.dim_reduction(feats)                       # N x mDim
@@ -201,7 +195,7 @@ def _val_loss(
     slides: list[DTFDSurvivalSlide],
     edges: np.ndarray,
     cfg: DTFDConfig,
-    loss_fn: NLLSurvLoss,
+    loss_fn: nn.Module,
     device: torch.device,
     seed: int,
 ) -> float:
@@ -222,6 +216,7 @@ def _risk_records(
     cfg: DTFDConfig,
     device: torch.device,
     seed: int,
+    survival_loss: str,
 ) -> dict:
     """Per-slide risk scores (CR-3: pooled across folds by the runner)."""
     bundle.eval()
@@ -229,7 +224,7 @@ def _risk_records(
     risks, statuses, times, pids = [], [], [], []
     for slide in slides:
         logits = _slide_survival_logits(bundle, _read_bag(slide.h5_path), cfg, device, rng)
-        risks.append(float(_nllsurv_risk(logits).item()))
+        risks.append(float(risk_from_logits(logits, survival_loss).item()))
         statuses.append(float(slide.status))
         times.append(float(slide.time))
         pids.append(slide.patient_id)
@@ -254,8 +249,9 @@ def _c_index(
     cfg: DTFDConfig,
     device: torch.device,
     seed: int,
+    survival_loss: str,
 ) -> float:
-    return _c_index_from(_risk_records(bundle, slides, cfg, device, seed))
+    return _c_index_from(_risk_records(bundle, slides, cfg, device, seed, survival_loss))
 
 
 def train_dtfd_survival_fold(
@@ -267,6 +263,7 @@ def train_dtfd_survival_fold(
     cfg: DTFDConfig,
     device: torch.device,
     seed: int,
+    survival_loss: str = "nllsurv",
     policy_runtime: PolicyRuntime | None = None,
     fold_dir: str | None = None,
 ) -> dict:
@@ -291,7 +288,7 @@ def train_dtfd_survival_fold(
         cfg.validate(min_bag_size(train_samples))
 
         bundle = build_dtfd_bundle(embed_dim, nll_bins, cfg).to(device)
-        loss_fn = NLLSurvLoss()
+        loss_fn = build_loss(survival_loss)
         edges = _event_time_bin_edges(
             [s.time for s in train_samples], [s.status for s in train_samples], nll_bins,
         )
@@ -334,7 +331,7 @@ def train_dtfd_survival_fold(
 
             if val_samples:
                 v_loss = _val_loss(bundle, val_samples, edges, cfg, loss_fn, device, seed)
-                v_cidx = _c_index(bundle, val_samples, cfg, device, seed)
+                v_cidx = _c_index(bundle, val_samples, cfg, device, seed, survival_loss)
                 print(
                     f"    [DTFD-surv] epoch {epoch + 1}: "
                     f"val_loss={v_loss:.4f} val_c_index={v_cidx:.4f}"
@@ -364,7 +361,7 @@ def train_dtfd_survival_fold(
         # CR-3: export val risk records so the runner can pool concordance
         # across folds instead of averaging five ~2-event c-indices.
         _val_records = (
-            _risk_records(bundle, val_samples, cfg, device, seed) if val_samples
+            _risk_records(bundle, val_samples, cfg, device, seed, survival_loss) if val_samples
             else {"risks": [], "statuses": [], "times": [], "patient_ids": []}
         )
         # A4': persist the selected model's val risk scores (already in hand)
@@ -374,7 +371,7 @@ def train_dtfd_survival_fold(
                 os.path.join(fold_dir, "predictions_val.csv"), _val_records,
             )
         test_metrics = {
-            "c_index": _c_index(bundle, test_samples, cfg, device, seed)
+            "c_index": _c_index(bundle, test_samples, cfg, device, seed, survival_loss)
             if test_samples else float("nan"),
         }
         val_metrics = {"c_index": _c_index_from(_val_records)}

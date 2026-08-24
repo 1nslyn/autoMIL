@@ -27,13 +27,18 @@ from autobench.pipeline.titan.config import TitanHeadConfig, resolve_head_config
 from autobench.pipeline.titan.dataset import TitanSurvivalDataset
 from autobench.pipeline.titan.model import TitanLinearProbe
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.survival_heads import (
+    build_loss,
+    head_width,
+    risk_from_logits,
+    uses_time_bins,
+)
 
 # The framework-agnostic survival core lives under the vendored nnMIL tree;
 # import it adapter -> lib (the normal autobench direction).
 if str(LIB_ROOT) not in sys.path:
     sys.path.insert(0, str(LIB_ROOT))
-from nnMIL.training.losses.survival_loss import SurvivalLoss, survival_c_index  # noqa: E402
-from nnMIL.training.losses.survival_loss_nll import NLLSurvLoss  # noqa: E402
+from nnMIL.training.losses.survival_loss import survival_c_index  # noqa: E402
 from nnMIL.training.callbacks.early_stopping import EarlyStoppingSurvival  # noqa: E402
 
 
@@ -57,32 +62,6 @@ def _time_to_bin(time_val: float, edges: np.ndarray) -> int:
     return int(np.clip(b, 0, len(edges) - 2))
 
 
-def _nllsurv_risk(logits: torch.Tensor) -> torch.Tensor:
-    """Scalar risk from nllsurv hazard logits ``(B, n_bins)`` — lower predicted
-    survival = higher risk, oriented like the cox score (higher = earlier event)."""
-    survival = torch.cumprod(1 - torch.sigmoid(logits), dim=1)
-    return -survival.sum(dim=1)
-
-
-def _risk_from_logits(logits: torch.Tensor, loss_type: str) -> torch.Tensor:
-    """Orient a model's scalar survival output as a risk score (higher = earlier
-    event) for the c-index, per loss type:
-      - cox:      the logit already IS the risk score.
-      - nllsurv:  ``-sum`` of the predicted survival curve (see ``_nllsurv_risk``).
-      - mse/mae:  the head regresses (log) survival time, so a HIGHER logit means
-                  a LONGER survival — negate it, else the c-index is inverted.
-    """
-    if loss_type == "nllsurv":
-        return _nllsurv_risk(logits)
-    if loss_type in ("mse", "mae"):
-        return -logits.view(-1)
-    if loss_type == "cox":
-        return logits.view(-1)
-    raise ValueError(
-        f"unknown survival loss {loss_type!r}; expected cox/mse/mae/nllsurv"
-    )
-
-
 @torch.no_grad()
 def _predict_risks(model, loader: DataLoader, device: torch.device, loss_type: str):
     model.eval()
@@ -90,7 +69,7 @@ def _predict_risks(model, loader: DataLoader, device: torch.device, loss_type: s
     for embeddings, status, time_, pid in loader:
         embeddings = embeddings.to(device)
         logits = model(embeddings)
-        r = _risk_from_logits(logits, loss_type)
+        r = risk_from_logits(logits, loss_type)
         risks.extend(float(v) for v in r.cpu().tolist())
         statuses.extend(int(s) for s in status.tolist())
         times.extend(float(t) for t in time_.tolist())
@@ -136,9 +115,9 @@ def train_titan_survival_fold(
 
     torch_device = torch.device(device if torch.cuda.is_available() else "cpu")
     survival_loss = exp_cfg.survival_loss or "cox"
-    is_nll = survival_loss == "nllsurv"
+    is_binned = uses_time_bins(survival_loss)
     nll_bins = exp_cfg.task.nll_bins
-    n_out = nll_bins if is_nll else 1
+    n_out = head_width(survival_loss, nll_bins)
 
     model = TitanLinearProbe(exp_cfg.embed_dim, n_out).to(torch_device)
     optimizer = torch.optim.Adam(
@@ -147,12 +126,12 @@ def train_titan_survival_fold(
     policy_runtime = policy_runtime or PolicyRuntime()
     optimizer = policy_runtime.wrap_optimizer(optimizer)
 
-    if is_nll:
-        loss_fn = NLLSurvLoss()
-        edges = _event_time_bin_edges(train_ds.times, train_ds.statuses, nll_bins)
-    else:
-        loss_fn = SurvivalLoss(loss_type=survival_loss)
-        edges = None
+    loss_fn = build_loss(survival_loss)
+    edges = (
+        _event_time_bin_edges(train_ds.times, train_ds.statuses, nll_bins)
+        if is_binned
+        else None
+    )
 
     batch_size = min(32, len(train_ds)) or 1
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
@@ -169,7 +148,7 @@ def train_titan_survival_fold(
         status_t = status.to(torch_device).float()
         time_t = time_.to(torch_device).float()
         logits = model(embeddings)
-        if is_nll:
+        if is_binned:
             y = torch.tensor(
                 [_time_to_bin(float(t), edges) for t in time_.tolist()],
                 dtype=torch.long, device=torch_device,

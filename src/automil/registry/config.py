@@ -31,6 +31,8 @@ class RegistryConfig:
         protected: ()           — no framework defaults (D-33 + D-49)
         mode: "free"            — D-31: default search scope
         allowed_override_options: () — command options allowed in preserving mode
+        allowed_override_values: () — per-option value menus; an option absent
+            from the mapping accepts any value
         allowed_variant_kinds: () — variant kinds allowed in preserving mode
         identity_locked_hparams: () — scalar keys that may erase model identity
         repro_tolerance: 0.005  — D-39: CCRCC ±0.005 carried as framework default
@@ -40,6 +42,10 @@ class RegistryConfig:
     protected: tuple[str, ...] = ()              # glob patterns (relative to project root)
     mode: Mode = "free"                          # D-31: default free
     allowed_override_options: tuple[str, ...] = ()
+    #: ``((option, (value, ...)), ...)`` — sorted pairs rather than a dict so
+    #: the config stays frozen and hashable. An option listed here may only
+    #: carry one of its declared values; one not listed is unconstrained.
+    allowed_override_values: tuple[tuple[str, tuple[str, ...]], ...] = ()
     allowed_variant_kinds: tuple[str, ...] = ()
     identity_locked_hparams: tuple[str, ...] = ()
     repro_tolerance: float = 0.005               # D-39: default ±0.005
@@ -69,6 +75,31 @@ def _coerce_str_tuple(raw: object, key: str) -> tuple[str, ...]:
         out.append(item)
     return tuple(out)
 
+
+
+def _coerce_value_menus(
+    raw: object, key: str,
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Coerce a YAML mapping of option -> allowed values to sorted pairs.
+
+    Sorted so two configs that declare the same menu in a different order hash
+    identically: this feeds ``CandidatePolicy.policy_hash``, which is part of
+    candidate identity.
+    """
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        raise TypeError(
+            f"automil/config.yaml: {key!r} must be a mapping of option to "
+            f"allowed values; got {type(raw).__name__}."
+        )
+    menus = []
+    for option, values in raw.items():
+        menus.append((
+            str(option),
+            tuple(sorted(_coerce_str_tuple(values, f"{key}[{option}]"))),
+        ))
+    return tuple(sorted(menus))
 
 def load_registry_config(automil_dir: Path) -> RegistryConfig:
     """Load the registry section from automil/config.yaml.
@@ -107,6 +138,10 @@ def load_registry_config(automil_dir: Path) -> RegistryConfig:
     identity_locked_hparams = _coerce_str_tuple(
         registry_section.get("identity_locked_hparams"),
         "registry.identity_locked_hparams",
+    )
+    allowed_override_values = _coerce_value_menus(
+        registry_section.get("allowed_override_values"),
+        "registry.allowed_override_values",
     )
     identity_constraints = _coerce_str_tuple(
         registry_section.get("identity_constraints"), "registry.identity_constraints"
@@ -149,6 +184,7 @@ def load_registry_config(automil_dir: Path) -> RegistryConfig:
         protected=protected,
         mode=mode_raw,  # type: ignore[arg-type]  # validated above
         allowed_override_options=allowed_override_options,
+        allowed_override_values=allowed_override_values,
         allowed_variant_kinds=allowed_variant_kinds,
         identity_locked_hparams=identity_locked_hparams,
         repro_tolerance=repro_tolerance,

@@ -14,20 +14,22 @@ from autobench.pipeline.config import ExperimentConfig, get_nnmil_runtime_overri
 from autobench.pipeline.evaluate import file_sha256_or_none
 from autobench.pipeline.nnmil.evaluate import normalize_nnmil_metrics
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.survival_heads import DISCRETE_SURVIVAL_LOSSES, build_loss
 
 
 def select_nnmil_trainer(task_type: str, survival_loss: str | None) -> str:
     """Return the trainer kind for an nnMIL experiment.
 
     One of ``"classification"``, ``"survival"`` (cox/mse/mae), or
-    ``"survival_porpoise"`` (nllsurv). Pure and import-free so it is
-    unit-testable without nnMIL or a GPU. Note the divergence from nnMIL's
+    ``"survival_porpoise"`` (the discrete time-bin trainer: nllsurv,
+    deephit). Unit-testable without nnMIL or a GPU — the head registry it
+    reads defers every nnMIL import. Note the divergence from nnMIL's
     reference, which picks the porpoise trainer by ``batch_size==1``; here
-    selection is strictly by ``survival_loss=="nllsurv"``.
+    selection is strictly by whether the loss trains against time bins.
     """
     if task_type != "survival":
         return "classification"
-    if survival_loss == "nllsurv":
+    if survival_loss in DISCRETE_SURVIVAL_LOSSES:
         return "survival_porpoise"
     return "survival"
 
@@ -92,7 +94,8 @@ def train_nnmil_fold(
         from autobench.pipeline.nnmil._imports import SurvivalPorpoiseTrainer
         trainer = SurvivalPorpoiseTrainer(
             **common,
-            survival_loss="nllsurv",
+            survival_loss=survival_loss,
+            loss_fn=build_loss(survival_loss),
             nll_bins=plan.get("nll_bins", 4),
             **extra_kwargs,
         )

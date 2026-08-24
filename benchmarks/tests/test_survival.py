@@ -641,60 +641,60 @@ class TestClamSurvivalOptimizerDispatch:
 
 class TestSurvivalRiskOrientation:
     """Every arm must orient its scalar model output as a RISK score before the
-    c-index (higher risk = earlier event). cox/nllsurv are already risk-oriented,
-    but mse/mae regress (log) survival time -- a higher logit means a LONGER
-    survival -- so their risk must be the NEGATED logit. Getting this wrong
-    silently inverts the c-index (a perfect model scores ~0 instead of ~1)."""
+    c-index (higher risk = earlier event). cox/nllsurv/deephit are already
+    risk-oriented, but mse/mae regress (log) survival time -- a higher logit
+    means a LONGER survival -- so their risk must be the NEGATED logit. Getting
+    this wrong silently inverts the c-index (a perfect model scores ~0, not ~1).
 
-    # (label, module) for the arms that score cox/mse/mae via _risk_from_logits.
+    The arms used to carry a copy of this logic each; they now share
+    ``survival_heads.risk_from_logits``, so the drift these tests were written
+    to catch is structural rather than asserted -- see
+    ``test_no_arm_carries_its_own_orientation``.
+    """
+
     ARMS = [
         ("abmil", "autobench.pipeline.abmil.survival_train"),
         ("clam", "autobench.pipeline.clam.survival_train"),
         ("titan", "autobench.pipeline.titan.survival_train"),
+        ("dtfd", "autobench.pipeline.dtfd.survival_train"),
     ]
 
-    @pytest.mark.parametrize("label,module", ARMS)
-    def test_orientation_per_loss(self, label, module):
-        import importlib
-
+    def test_orientation_per_loss(self):
         import torch
 
-        m = importlib.import_module(module)
-        logits = torch.tensor([-2.0, 0.5, 3.0])  # single-output survival head
-        # cox: the logit already IS the risk score.
-        assert torch.allclose(m._risk_from_logits(logits, "cox"), logits.view(-1))
-        # mse/mae: head predicts (log) time -> risk is the negated logit.
-        assert torch.allclose(m._risk_from_logits(logits, "mse"), -logits.view(-1))
-        assert torch.allclose(m._risk_from_logits(logits, "mae"), -logits.view(-1))
-        # nllsurv: matches the dedicated hazard->risk helper.
-        hazards = torch.randn(4, 3)
-        assert torch.allclose(
-            m._risk_from_logits(hazards, "nllsurv"), m._nllsurv_risk(hazards)
+        from autobench.pipeline.survival_heads import (
+            _hazard_risk,
+            risk_from_logits,
         )
 
-    def test_all_arms_orient_identically(self):
-        """A drift between arms would silently invert one arm's c-index."""
+        logits = torch.tensor([-2.0, 0.5, 3.0])  # single-output survival head
+        # cox: the logit already IS the risk score.
+        assert torch.allclose(risk_from_logits(logits, "cox"), logits.view(-1))
+        # mse/mae: head predicts (log) time -> risk is the negated logit.
+        assert torch.allclose(risk_from_logits(logits, "mse"), -logits.view(-1))
+        assert torch.allclose(risk_from_logits(logits, "mae"), -logits.view(-1))
+        # nllsurv: matches the dedicated hazard->risk helper.
+        hazards = torch.randn(4, 3)
+        assert torch.allclose(risk_from_logits(hazards, "nllsurv"), _hazard_risk(hazards))
+
+    def test_no_arm_carries_its_own_orientation(self):
+        """A per-arm copy is how the inverted-c-index bug spread the first
+        time; keep the arms sharing one implementation."""
         import importlib
 
-        import torch
-
-        mods = [importlib.import_module(mod) for _, mod in self.ARMS]
-        logits = torch.tensor([-1.5, 0.0, 2.5])
-        for loss in ("cox", "mse", "mae", "nllsurv"):
-            arg = logits if loss != "nllsurv" else torch.randn(3, 3)
-            refs = [mo._risk_from_logits(arg, loss) for mo in mods]
-            for r in refs[1:]:
-                assert torch.allclose(refs[0], r)
+        for _, module in self.ARMS:
+            m = importlib.import_module(module)
+            assert not hasattr(m, "_nllsurv_risk"), module
+            assert not hasattr(m, "_risk_from_logits"), module
 
     def test_mse_optimal_model_is_concordant(self):
         """End-to-end: a model that perfectly learned the mse objective
         (logit == log time) must score c-index ~1.0 after orientation. The raw
         un-negated logit -- the bug -- would score the inverted ~0.0."""
-        import importlib
-
         import torch
 
-        m = importlib.import_module("autobench.pipeline.abmil.survival_train")
+        import autobench.pipeline.abmil.survival_train  # noqa: F401  (nnMIL on path)
+        from autobench.pipeline.survival_heads import risk_from_logits
         from nnMIL.training.losses.survival_loss import survival_c_index
 
         time = torch.tensor([1.0, 2.0, 4.0, 8.0])
@@ -702,22 +702,19 @@ class TestSurvivalRiskOrientation:
         pids = [f"p{i}" for i in range(4)]
         opt_logit = torch.log(time + 1e-8)  # the mse loss's optimum
 
-        oriented = m._risk_from_logits(opt_logit, "mse")
+        oriented = risk_from_logits(opt_logit, "mse")
         assert float(survival_c_index(oriented, status, time, pids)) > 0.99
         # The raw logit (pre-fix behavior) inverts the metric -- documents the bug.
         assert float(survival_c_index(opt_logit.view(-1), status, time, pids)) < 0.01
 
     def test_unknown_loss_raises(self):
         """A typo'd/unknown loss must fail loudly, not be silently scored as cox."""
-        import importlib
-
         import torch
 
-        logits = torch.tensor([-1.0, 0.0, 1.0])
-        for _, module in self.ARMS:
-            m = importlib.import_module(module)
-            with pytest.raises(ValueError, match="unknown survival loss"):
-                m._risk_from_logits(logits, "coxx")
+        from autobench.pipeline.survival_heads import risk_from_logits
+
+        with pytest.raises(ValueError, match="unknown survival loss"):
+            risk_from_logits(torch.tensor([-1.0, 0.0, 1.0]), "coxx")
 
 
 class TestNnmilTrainerRiskOrientation:

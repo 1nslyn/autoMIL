@@ -117,6 +117,10 @@ class CandidatePolicy:
     editable: tuple[str, ...] = ()
     protected: tuple[str, ...] = ()
     allowed_override_options: tuple[str, ...] = ()
+    #: ``((option, (value, ...)), ...)`` — an option named here may only
+    #: carry a declared value. Opening an option without bounding its values
+    #: would let one admissible flag smuggle in an inadmissible run.
+    allowed_override_values: tuple[tuple[str, tuple[str, ...]], ...] = ()
     allowed_variant_kinds: tuple[str, ...] = ()
     identity_locked_hparams: tuple[str, ...] = ()
 
@@ -131,6 +135,10 @@ class CandidatePolicy:
             "editable": sorted(self.editable),
             "protected": sorted(self.protected),
             "allowed_override_options": sorted(self.allowed_override_options),
+            "allowed_override_values": [
+                [option, sorted(values)]
+                for option, values in sorted(self.allowed_override_values)
+            ],
             "allowed_variant_kinds": sorted(self.allowed_variant_kinds),
             "identity_locked_hparams": sorted(self.identity_locked_hparams),
         }
@@ -275,6 +283,26 @@ class CandidatePolicy:
                 "run-command option(s) "
                 f"{list(denied)} are outside registry.allowed_override_options "
                 f"{list(self.allowed_override_options)}",
+            )
+
+        # An option can be admissible while the value it carries is not: the
+        # head selector is allowed to move within one family of objectives, not
+        # to reach a different head width or an unfit loss. Bound it here, at
+        # the same place the option itself is bounded, so there is one gate.
+        menus = dict(self.allowed_override_values)
+        off_menu = tuple(
+            f"{option}={value!r}"
+            for option, value in sorted(options.items())
+            if option in menus and value not in menus[option]
+        )
+        if off_menu:
+            return self._verdict(
+                CandidateClass.PROTECTED_SURFACE_VIOLATION,
+                False,
+                files,
+                f"run-command value(s) {list(off_menu)} are outside "
+                "registry.allowed_override_values "
+                f"{ {k: list(v) for k, v in sorted(menus.items())} }",
             )
 
         # ``--hparams`` is intentionally an opaque arm-specific channel, but it
@@ -699,6 +727,7 @@ def load_candidate_policy(automil_dir: Path) -> CandidatePolicy:
         editable=_string_tuple(files.get("editable"), "files.editable"),
         protected=registry.protected,
         allowed_override_options=registry.allowed_override_options,
+        allowed_override_values=registry.allowed_override_values,
         allowed_variant_kinds=registry.allowed_variant_kinds,
         identity_locked_hparams=registry.identity_locked_hparams,
     )

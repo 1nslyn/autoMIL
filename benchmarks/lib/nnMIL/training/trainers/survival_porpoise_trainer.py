@@ -48,13 +48,19 @@ def _surv_worker_init(worker_id, seed):
 
 
 class SurvivalPorpoiseTrainer(BaseTrainer):
-    """Trainer for survival tasks with NLLSurv loss (batch_size=1)"""
+    """Trainer for survival tasks on discrete time bins (batch_size=1).
+
+    Defaults to NLLSurv. A caller that owns a wider set of discrete heads can
+    inject the objective with ``loss_fn=`` instead of naming it here; anything
+    taking ``(logits, bin_idx, censored)`` fits.
+    """
     
     def __init__(self, plan_path, model_type, fold=None, **kwargs):
         super().__init__(plan_path, model_type, fold, **kwargs)
         
         # Survival Porpoise-specific initialization
         self.survival_loss = kwargs.get('survival_loss', 'nllsurv')
+        self.loss_fn = kwargs.get('loss_fn')
         self.nll_bins = kwargs.get('nll_bins', 4)
         self.nll_bin_edges = None
         
@@ -180,8 +186,8 @@ class SurvivalPorpoiseTrainer(BaseTrainer):
         if self.policy_runtime is not None:
             optimizer = self.policy_runtime.wrap_optimizer(optimizer)
         
-        # Setup loss function (NLLSurv)
-        loss_fn = NLLSurvLoss()
+        # Setup loss function (injected objective, else NLLSurv)
+        loss_fn = self.loss_fn if self.loss_fn is not None else NLLSurvLoss()
         
         # Setup LR scheduler
         num_epochs = self.config.get('num_epochs', 100)

@@ -14,6 +14,18 @@ from enum import Enum
 
 from autobench.config import DatasetConfig
 
+#: Survival losses whose head is ``nll_bins`` wide and whose target is a time
+#: bin rather than a (status, time) pair. The taxonomy lives here, in the
+#: torch-free config layer, because it is what decides which arm may run which
+#: loss; ``pipeline/survival_heads.py`` supplies the objectives and risk
+#: orientation for these same names.
+DISCRETE_SURVIVAL_LOSSES: frozenset[str] = frozenset({"nllsurv", "deephit"})
+
+#: Losses the adapter arms (abmil/clam/dtfd/titan) have a trainer for. mse/mae
+#: exist in the shared survival core but no adapter trains against them, so the
+#: grid must not emit an experiment that would crash at runtime.
+ADAPTER_SURVIVAL_LOSSES: frozenset[str] = frozenset({"cox"}) | DISCRETE_SURVIVAL_LOSSES
+
 
 # ---------------------------------------------------------------------------
 # Framework enum (universal -- not dataset-specific)
@@ -28,6 +40,33 @@ class Framework(str, Enum):
     DTFD = "dtfd"
     TITAN = "titan"
     ABMIL = "abmil"
+
+
+def arm_admits_survival_loss(
+    framework: str, model_type: str, survival_loss: str,
+) -> bool:
+    """Whether ``framework``/``model_type`` has a trainer for ``survival_loss``.
+
+    Asked twice — by the grid when it enumerates experiments, and by the
+    campaign when it decides which objectives a cell's agent may select among.
+    One question, one answer: a rule restated in two places is a rule that
+    drifts, and a combination admitted in one and refused in the other either
+    burns an attempt on a crash or reports an arm the roster excluded.
+    """
+    if framework == Framework.NNMIL:
+        return True  # nnMIL trains every loss in the shared survival core
+    if survival_loss not in ADAPTER_SURVIVAL_LOSSES:
+        return False  # mse/mae have no adapter-side trainer
+    if framework == Framework.DTFD:
+        # Two-tier pseudo-bag distillation repeats the slide's target across
+        # pseudo-bags: a discrete (bin_idx, censor) pair survives that the way
+        # a classification label does, but cox's partial likelihood needs a
+        # cross-patient risk set that does not exist inside one slide's own
+        # pseudo-bags. dtfd/runner.py refuses it at runtime for the same reason.
+        return survival_loss in DISCRETE_SURVIVAL_LOSSES
+    if framework == Framework.CLAM and survival_loss == "cox":
+        return model_type == "clam_sb"  # cox needs the single risk output
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -517,44 +556,20 @@ def generate_all_experiments(
                             else registries.encoder_dims[encoder_key]
                         )
                         for survival_loss in loss_values:
-                            # CLAM survival: attention models only; cox is
-                            # clam_sb-only (single risk output), nllsurv works
-                            # for clam_sb and clam_mb.
+                            # CLAM survival: attention models only. Which
+                            # objective each of them can train is
+                            # arm_admits_survival_loss's business, below.
                             if (
                                 framework == Framework.CLAM
                                 and task_cfg.task_type == "survival"
-                            ):
-                                if model_type not in ("clam_sb", "clam_mb"):
-                                    continue
-                                if survival_loss not in ("cox", "nllsurv"):
-                                    continue
-                                if survival_loss == "cox" and model_type != "clam_sb":
-                                    continue
-                            # ABMIL/TITAN survival: only cox/nllsurv have a
-                            # trainer (adapter-side, mirrors CLAM); mse/mae
-                            # would otherwise silently generate an experiment
-                            # that crashes at runtime. Both ABMIL variants and
-                            # TITAN's single linear-probe head support either
-                            # loss (arbitrary output width), so no per-model
-                            # restriction is needed beyond the loss itself.
-                            if (
-                                framework in (Framework.ABMIL, Framework.TITAN)
-                                and task_cfg.task_type == "survival"
-                                and survival_loss not in ("cox", "nllsurv")
+                                and model_type not in ("clam_sb", "clam_mb")
                             ):
                                 continue
-                            # DTFD survival: nllsurv only. Its two-tier
-                            # pseudo-bag distillation repeats the slide's
-                            # target across pseudo-bags -- a discrete
-                            # (bin_idx, censor) pair works the same way a
-                            # classification label does, but cox's
-                            # partial-likelihood loss needs a cross-patient
-                            # risk set that doesn't exist within one slide's
-                            # own pseudo-bags. See dtfd/survival_train.py.
                             if (
-                                framework == Framework.DTFD
-                                and task_cfg.task_type == "survival"
-                                and survival_loss != "nllsurv"
+                                task_cfg.task_type == "survival"
+                                and not arm_admits_survival_loss(
+                                    framework, model_type, survival_loss,
+                                )
                             ):
                                 continue
                             # H-5c: one experiment per seed. `cfg.seeds` empty

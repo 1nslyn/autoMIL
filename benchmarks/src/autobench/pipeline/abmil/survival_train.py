@@ -23,13 +23,18 @@ from autobench.pipeline.evaluate import (
     write_survival_predictions_csv,
 )
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.survival_heads import (
+    build_loss,
+    head_width,
+    risk_from_logits,
+    uses_time_bins,
+)
 
 # The framework-agnostic survival core lives under the vendored nnMIL tree;
 # import it adapter -> lib (the normal autobench direction).
 if str(LIB_ROOT) not in sys.path:
     sys.path.insert(0, str(LIB_ROOT))
-from nnMIL.training.losses.survival_loss import SurvivalLoss, survival_c_index  # noqa: E402
-from nnMIL.training.losses.survival_loss_nll import NLLSurvLoss  # noqa: E402
+from nnMIL.training.losses.survival_loss import survival_c_index  # noqa: E402
 from nnMIL.training.callbacks.early_stopping import EarlyStoppingSurvival  # noqa: E402
 
 # Slides per optimizer step. For cox this is the risk set; each slide is a
@@ -64,32 +69,6 @@ def _event_time_bin_edges(times, statuses, n_bins: int) -> np.ndarray:
 def _time_to_bin(time_val: float, edges: np.ndarray) -> int:
     b = int(np.digitize([time_val], edges[1:-1])[0])
     return int(np.clip(b, 0, len(edges) - 2))
-
-
-def _nllsurv_risk(logits: torch.Tensor) -> torch.Tensor:
-    """Scalar risk from nllsurv hazard logits ``(B, n_bins)`` — lower predicted
-    survival = higher risk, oriented like the cox score (higher = earlier event)."""
-    survival = torch.cumprod(1 - torch.sigmoid(logits), dim=1)
-    return -survival.sum(dim=1)
-
-
-def _risk_from_logits(logits: torch.Tensor, loss_type: str) -> torch.Tensor:
-    """Orient a model's scalar survival output as a risk score (higher = earlier
-    event) for the c-index, per loss type:
-      - cox:      the logit already IS the risk score.
-      - nllsurv:  ``-sum`` of the predicted survival curve (see ``_nllsurv_risk``).
-      - mse/mae:  the head regresses (log) survival time, so a HIGHER logit means
-                  a LONGER survival — negate it, else the c-index is inverted.
-    """
-    if loss_type == "nllsurv":
-        return _nllsurv_risk(logits)
-    if loss_type in ("mse", "mae"):
-        return -logits.view(-1)
-    if loss_type == "cox":
-        return logits.view(-1)
-    raise ValueError(
-        f"unknown survival loss {loss_type!r}; expected cox/mse/mae/nllsurv"
-    )
 
 
 def _bag_logits(model, features: torch.Tensor, device: torch.device) -> torch.Tensor:
@@ -131,8 +110,8 @@ def train_abmil_survival_fold(
         if not train_samples:
             raise ValueError("ABMIL survival train split is empty; cannot train a fold.")
 
-        is_nll = survival_loss == "nllsurv"
-        n_out = nll_bins if is_nll else 1
+        is_binned = uses_time_bins(survival_loss)
+        n_out = head_width(survival_loss, nll_bins)
 
         print(
             f"    [ABMIL-surv] {model_type}/{survival_loss} — "
@@ -144,14 +123,14 @@ def train_abmil_survival_fold(
             M=cfg.M, L=cfg.L, dropout=cfg.dropout,
         ).to(device)
 
-        if is_nll:
-            loss_fn = NLLSurvLoss()
-            edges = _event_time_bin_edges(
+        loss_fn = build_loss(survival_loss)
+        edges = (
+            _event_time_bin_edges(
                 [s.time for s in train_samples], [s.status for s in train_samples], nll_bins,
             )
-        else:
-            loss_fn = SurvivalLoss(loss_type=survival_loss)
-            edges = None
+            if is_binned
+            else None
+        )
 
         optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
         policy_runtime = policy_runtime or PolicyRuntime()
@@ -166,7 +145,7 @@ def train_abmil_survival_fold(
             logits = torch.stack(logits_list)  # (B, n_out)
             status = torch.tensor([s.status for s in batch], dtype=torch.float32, device=device)
             time_t = torch.tensor([s.time for s in batch], dtype=torch.float32, device=device)
-            if is_nll:
+            if is_binned:
                 y = torch.tensor(
                     [_time_to_bin(s.time, edges) for s in batch], dtype=torch.long, device=device,
                 )
@@ -185,7 +164,7 @@ def train_abmil_survival_fold(
             risks, statuses, times, pids = [], [], [], []
             for s in samples:
                 lg = _bag_logits(model, _read_bag(s.h5_path), device).unsqueeze(0)
-                r = _risk_from_logits(lg, survival_loss)
+                r = risk_from_logits(lg, survival_loss)
                 risks.append(float(r.item()))
                 statuses.append(float(s.status))
                 times.append(float(s.time))

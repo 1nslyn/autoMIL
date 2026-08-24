@@ -84,7 +84,8 @@ class TaskDef:
       ``time_col`` (continuous survival/follow-up time). The label fields
       are unused. ``survival_losses`` lists which loss variants form the
       experiment grid (each runs as a separate experiment); ``nll_bins``
-      is consulted only by the ``nllsurv`` loss.
+      is consulted only by the discrete-time losses (``nllsurv``,
+      ``deephit``).
     """
 
     name: str

@@ -173,7 +173,7 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         locked={
             "feature_dimension": "derived from the encoder — part of the frozen substrate",
             "num_classes": "derived from the task definition",
-            "survival_loss": "grid axis (cox / nllsurv), not a search knob",
+            "survival_loss": "grid axis (cox / nllsurv / deephit), not a search knob",
             "nll_bins": "task definition (TaskConfig.nll_bins), not a recipe knob",
             "use_original_length": (
                 "sequence-length policy is coupled to max_seq_length; exposing "
