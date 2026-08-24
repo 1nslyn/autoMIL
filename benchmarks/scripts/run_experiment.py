@@ -62,6 +62,7 @@ from autobench.pipeline.config import (
     TrainConfig,
     build_registries,
 )
+from autobench.pipeline.survival_heads import SURVIVAL_HEADS
 
 
 def parse_args() -> argparse.Namespace:
@@ -88,7 +89,9 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--survival_loss", default=None,
-        choices=["cox", "mse", "mae", "nllsurv"],
+        # The table of heads the trainers can run is the one authority for the
+        # names; a list restated here goes stale the moment a head is added.
+        choices=sorted(SURVIVAL_HEADS),
         help="Survival loss variant (survival tasks only; defaults to the "
              "task's first configured survival_losses entry)",
     )

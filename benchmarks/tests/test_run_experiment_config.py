@@ -186,3 +186,30 @@ class TestPreparedBenchmarkRoot:
         args = _parse(run_experiment_mod, _REQUIRED_ARGS)
         assert args.benchmark_dir is None
         assert args.skip_prep is False
+
+
+class TestSurvivalLossMenu:
+    """The CLI's ``--survival_loss`` menu IS the head table.
+
+    The names were once restated as an argparse literal, and adding
+    ``deephit`` to ``SURVIVAL_HEADS`` left that literal behind: every trainer
+    could run the head, and the only entry point that reaches them rejected
+    it at the parser. A cell's agent selects its head through this same flag,
+    so the stale copy also silenced a menu the campaign offers.
+    """
+
+    def test_every_head_is_accepted(self, run_experiment_mod):
+        from autobench.pipeline.survival_heads import SURVIVAL_HEADS
+
+        for loss in sorted(SURVIVAL_HEADS):
+            args = _parse(
+                run_experiment_mod, _REQUIRED_ARGS + ["--survival_loss", loss],
+            )
+            assert args.survival_loss == loss
+
+    def test_a_name_outside_the_table_is_refused(self, run_experiment_mod):
+        with pytest.raises(SystemExit):
+            _parse(
+                run_experiment_mod,
+                _REQUIRED_ARGS + ["--survival_loss", "not_a_head"],
+            )
