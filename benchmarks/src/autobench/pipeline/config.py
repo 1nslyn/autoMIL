@@ -26,6 +26,43 @@ DISCRETE_SURVIVAL_LOSSES: frozenset[str] = frozenset({"nllsurv", "deephit"})
 #: grid must not emit an experiment that would crash at runtime.
 ADAPTER_SURVIVAL_LOSSES: frozenset[str] = frozenset({"cox"}) | DISCRETE_SURVIVAL_LOSSES
 
+#: Loss-level hyperparameters an agent may tune: declared override name ->
+#: (owning loss, the make_loss kwarg it becomes, its make_loss default). Lives
+#: here (torch-free) rather than in ``survival_heads.py`` so ``nnmil/prepare.py``
+#: can seed a survival cell's ``training_configuration`` with the active
+#: loss's own names without importing torch. Named per-loss (``nllsurv_alpha``
+#: vs. ``deephit_alpha``) because the same word means a different mixture on
+#: each head.
+#:
+#: The owning loss is load-bearing, not documentation: prepare.py seeds ONLY
+#: the active loss's own names into a survival cell's plan, so the OTHER
+#: loss's names are simply absent from that cell's plan. Overriding
+#: ``deephit_sigma`` on a cell training ``nllsurv`` then fails through the
+#: ordinary "unknown key" path (``hparams.apply_overrides_to_plan``) instead
+#: of silently doing nothing.
+#:
+#: Not ``cox``'s ``ties`` (breslow/efron): nnMIL's own vendored survival
+#: trainer builds cox's loss internally rather than through
+#: ``survival_heads.build_loss``, so there is nowhere for it to land yet —
+#: adding the override name here without that wiring would be the exact
+#: declared-but-unreachable defect this module exists to refuse.
+LOSS_HPARAMS: dict[str, tuple[str, str, float]] = {
+    "nllsurv_alpha": ("nllsurv", "alpha", 0.0),
+    "deephit_alpha": ("deephit", "alpha", 0.2),
+    "deephit_sigma": ("deephit", "sigma", 0.1),
+}
+
+
+def loss_hparam_defaults(loss_type: str) -> dict[str, float]:
+    """``loss_type``'s own hyperparameters, keyed by their PLAN name, at their
+    make_loss default — what a survival cell's ``training_configuration`` is
+    seeded with at prep time, before any override is layered on."""
+    return {
+        name: default
+        for name, (owner, _kwarg, default) in LOSS_HPARAMS.items()
+        if owner == loss_type
+    }
+
 
 # ---------------------------------------------------------------------------
 # Framework enum (universal -- not dataset-specific)

@@ -16,14 +16,15 @@ name a loss again.
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import torch
 from torch import nn
 
 from autobench import LIB_ROOT
-from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES
+from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES, LOSS_HPARAMS
 
 
 def _nnmil_loss(name: str, **kwargs) -> nn.Module:
@@ -149,12 +150,17 @@ class SurvivalHead:
     importing this module.
 
     Attributes:
-        make_loss: builds the objective (one instance per fold).
+        make_loss: builds the objective (one instance per fold). Accepts this
+            head's own hyperparameters as keyword arguments (see
+            :data:`LOSS_HPARAMS`); every head ignores extras gracefully
+            because none is called with another head's kwargs (``build_loss``
+            only ever forwards ``loss_kwargs_for(loss_type, ...)``, which is
+            scoped to ``loss_type`` by construction).
         risk: maps a batch of logits to a scalar risk score, higher = earlier
             event, which is the orientation ``survival_c_index`` expects.
     """
 
-    make_loss: Callable[[], nn.Module]
+    make_loss: Callable[..., nn.Module]
     risk: Callable[[torch.Tensor], torch.Tensor]
 
 
@@ -164,28 +170,39 @@ class SurvivalHead:
 SURVIVAL_HEADS: dict[str, SurvivalHead] = {
     # The logit already IS the risk score.
     "cox": SurvivalHead(
-        make_loss=lambda: _nnmil_loss("cox"),
+        make_loss=lambda **kw: _nnmil_loss("cox", **kw),
         risk=lambda logits: logits.view(-1),
     ),
     # The head regresses (log) survival time, so a HIGHER logit means a LONGER
     # survival — negate it, else the c-index is inverted.
     "mse": SurvivalHead(
-        make_loss=lambda: _nnmil_loss("mse"),
+        make_loss=lambda **kw: _nnmil_loss("mse", **kw),
         risk=lambda logits: -logits.view(-1),
     ),
     "mae": SurvivalHead(
-        make_loss=lambda: _nnmil_loss("mae"),
+        make_loss=lambda **kw: _nnmil_loss("mae", **kw),
         risk=lambda logits: -logits.view(-1),
     ),
     "nllsurv": SurvivalHead(
-        make_loss=lambda: _nnmil_loss("nllsurv"),
+        make_loss=lambda **kw: _nnmil_loss("nllsurv", **kw),
         risk=_hazard_risk,
     ),
     "deephit": SurvivalHead(
-        make_loss=DeepHitLoss,
+        make_loss=lambda **kw: DeepHitLoss(**kw),
         risk=_pmf_risk,
     ),
 }
+
+def loss_kwargs_from_config(loss_type: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """``loss_type``'s ``make_loss`` kwargs, read back out of a
+    ``training_configuration`` (or equivalent) mapping seeded by
+    :func:`loss_hparam_defaults` and possibly overridden since."""
+    return {
+        kwarg: config[name]
+        for name, (owner, kwarg, _default) in LOSS_HPARAMS.items()
+        if owner == loss_type and name in config
+    }
+
 
 def head_for(loss_type: str) -> SurvivalHead:
     """The head spec for ``loss_type``; raises on an unknown loss."""
@@ -209,9 +226,16 @@ def head_width(loss_type: str, nll_bins: int) -> int:
     return nll_bins if uses_time_bins(loss_type) else 1
 
 
-def build_loss(loss_type: str) -> nn.Module:
-    """The objective for ``loss_type``."""
-    return head_for(loss_type).make_loss()
+def build_loss(loss_type: str, **kwargs: Any) -> nn.Module:
+    """The objective for ``loss_type``, with this head's own hyperparameters.
+
+    ``kwargs`` should come from :func:`loss_kwargs_from_config` — passing a
+    raw override dict through unfiltered would forward another head's knob
+    straight to this one's constructor, which is a ``TypeError`` at best
+    (unknown kwarg) and a silent wrong-parameter collision at worst if the
+    names ever coincide.
+    """
+    return head_for(loss_type).make_loss(**kwargs)
 
 
 def risk_from_logits(logits: torch.Tensor, loss_type: str) -> torch.Tensor:

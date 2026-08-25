@@ -168,13 +168,18 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         tunable=frozenset({
             "hidden_dim", "max_seq_length", "batch_size", "batch_sampler",
             "learning_rate", "weight_decay", "num_epochs", "warmup_epochs",
-            "dropout", "patience",
+            "dropout", "patience", "nll_bins",
+            # Loss-level hyperparameters (config.LOSS_HPARAMS). Only present
+            # in a cell's plan under the matching survival_loss (prepare.py
+            # seeds just the active loss's own names), so overriding the
+            # WRONG loss's knob fails through the ordinary unknown-key path
+            # instead of silently doing nothing.
+            "nllsurv_alpha", "deephit_alpha", "deephit_sigma",
         }),
         locked={
             "feature_dimension": "derived from the encoder — part of the frozen substrate",
             "num_classes": "derived from the task definition",
             "survival_loss": "grid axis (cox / nllsurv / deephit), not a search knob",
-            "nll_bins": "task definition (TaskConfig.nll_bins), not a recipe knob",
             "use_original_length": (
                 "sequence-length policy is coupled to max_seq_length; exposing "
                 "both invites contradictory settings"

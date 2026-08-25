@@ -133,6 +133,43 @@ class TestNnmilPlanPath:
         with pytest.raises(ValueError):
             apply_overrides_to_plan(self._plan(), {"bag_weight": 0.5})
 
+    def test_nll_bins_is_tunable_on_a_discrete_head_plan(self):
+        """nll_bins is declared tunable (search_space.py), but only actually
+        present on a discrete-head (nllsurv/deephit) plan — prepare.py never
+        writes the key for cox/mse/mae."""
+        plan = {**self._plan(), "survival_loss": "deephit", "num_classes": 4,
+                "nll_bins": 4}
+        out = apply_overrides_to_plan(plan, {"nll_bins": 8})
+        assert out["nll_bins"] == 8
+
+    def test_nll_bins_raises_on_a_plan_without_the_key(self):
+        """cox/mse/mae have no time-bin head — the plan carries no nll_bins
+        key at all, so an override for it must fail loud, not silently no-op."""
+        with pytest.raises(ValueError):
+            apply_overrides_to_plan(self._plan(), {"nll_bins": 8})
+
+    def test_deephit_alpha_is_tunable_on_a_deephit_plan(self):
+        plan = {**self._plan(), "survival_loss": "deephit", "num_classes": 4,
+                "nll_bins": 4, "deephit_alpha": 0.2, "deephit_sigma": 0.1}
+        out = apply_overrides_to_plan(plan, {"deephit_alpha": 0.6, "deephit_sigma": 0.3})
+        assert (out["deephit_alpha"], out["deephit_sigma"]) == (0.6, 0.3)
+
+    def test_deephit_alpha_raises_on_an_nllsurv_plan(self):
+        """deephit_alpha set on a cell training nllsurv must fail loud — its
+        plan carries only nllsurv_alpha (prepare.py seeds one loss's names,
+        never the other's), so this is the same unknown-key path as any other
+        knob that doesn't belong to this arm's constructed config."""
+        plan = {**self._plan(), "survival_loss": "nllsurv", "num_classes": 4,
+                "nll_bins": 4, "nllsurv_alpha": 0.0}
+        with pytest.raises(ValueError):
+            apply_overrides_to_plan(plan, {"deephit_alpha": 0.6})
+
+    def test_nllsurv_alpha_is_tunable_on_an_nllsurv_plan(self):
+        plan = {**self._plan(), "survival_loss": "nllsurv", "num_classes": 4,
+                "nll_bins": 4, "nllsurv_alpha": 0.0}
+        out = apply_overrides_to_plan(plan, {"nllsurv_alpha": 0.5})
+        assert out["nllsurv_alpha"] == 0.5
+
 
 class TestExplicitOverridesHelper:
     def test_drops_none_values(self):

@@ -31,7 +31,7 @@ from autobench.pipeline.nnmil.prepare import (
     nnmil_plan_dir,
     prepare_nnmil_experiment,
 )
-from autobench.pipeline.nnmil.train import select_nnmil_trainer
+from autobench.pipeline.nnmil.train import resolve_nll_bins, select_nnmil_trainer
 from autobench.pipeline.prepare import create_task_csv
 from autobench.pipeline.splits import create_strategy_splits
 from _helpers import make_test_ds
@@ -333,7 +333,7 @@ class TestSurvivalPlan:
         assert isinstance(info["status"], int)
         assert isinstance(info["time"], float)
 
-    @pytest.mark.parametrize("loss", ["cox", "mse", "mae", "nllsurv"])
+    @pytest.mark.parametrize("loss", ["cox", "mse", "mae", "nllsurv", "deephit"])
     def test_prepare_plan_per_loss(self, survival_benchmark, loss):
         bd, h5_dir = survival_benchmark
         plan_path = prepare_nnmil_experiment(
@@ -364,11 +364,25 @@ class TestSurvivalPlan:
 
         tc = plan["training_configuration"]
         assert tc["survival_loss"] == loss
-        if loss == "nllsurv":
+        if loss in ("nllsurv", "deephit"):
             assert tc["num_classes"] == 2
             assert tc["nll_bins"] == 2
         else:
             assert tc["num_classes"] == 1
+            assert "nll_bins" not in tc
+
+        # Each loss's own hyperparameters are seeded under their PLAN names,
+        # and ONLY the active loss's — the other loss's names are absent so
+        # overriding them fails loud instead of silently doing nothing.
+        if loss == "nllsurv":
+            assert tc["nllsurv_alpha"] == 0.0
+            assert "deephit_alpha" not in tc and "deephit_sigma" not in tc
+        elif loss == "deephit":
+            assert tc["deephit_alpha"] == 0.2
+            assert tc["deephit_sigma"] == 0.1
+            assert "nllsurv_alpha" not in tc
+        else:
+            assert not ({"nllsurv_alpha", "deephit_alpha", "deephit_sigma"} & tc.keys())
 
         info = plan["data_splits"]["fold_0"]["train"]["slide_info"][0]
         assert set(info.keys()) == {"slide_id", "patient_id", "status", "time"}
@@ -399,6 +413,21 @@ class TestSelectTrainer:
 
     def test_nllsurv_uses_porpoise(self):
         assert select_nnmil_trainer("survival", "nllsurv") == "survival_porpoise"
+
+
+class TestResolveNllBins:
+    """nll_bins is now tunable (search_space.py) — a tuned value must reach
+    the trainer, not the stale self-configured default (the H-3 defect)."""
+
+    def test_falls_back_to_plan_top_level_when_no_override(self):
+        assert resolve_nll_bins({"nll_bins": 4}) == 4
+
+    def test_defaults_to_four_when_absent_entirely(self):
+        assert resolve_nll_bins({}) == 4
+
+    def test_training_configuration_override_wins(self):
+        plan = {"nll_bins": 4, "training_configuration": {"nll_bins": 8}}
+        assert resolve_nll_bins(plan) == 8
 
 
 # ---------------------------------------------------------------------------

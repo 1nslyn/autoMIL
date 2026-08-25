@@ -15,6 +15,8 @@ import h5py
 import numpy as np
 import pandas as pd
 
+from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES, loss_hparam_defaults
+
 
 
 def nnmil_plan_dir(
@@ -449,9 +451,17 @@ def _generate_survival_training_config(
     ``hidden_dim`` at 256 and leaves ``batch_sampler`` unset (``None``), while
     retaining the shared sequence-length, batch-size, warmup, and weight-decay
     rules. ``num_classes`` is the survival head width: 1 for cox/mse/mae,
-    ``nll_bins`` for nllsurv. ``survival_loss`` (+ ``nll_bins`` for nllsurv)
-    are injected so the survival trainers read them from the plan's config
-    fallback. LR follows nnMIL's survival planner default (1e-4).
+    ``nll_bins`` for the discrete heads (nllsurv/deephit). ``survival_loss``
+    (+ ``nll_bins`` for the discrete heads) are injected so the survival
+    trainers read them from the plan's config fallback. LR follows nnMIL's
+    survival planner default (1e-4).
+
+    Also seeds ``survival_loss``'s own loss-hyperparameter defaults (e.g.
+    ``deephit_alpha``/``deephit_sigma`` — see
+    ``autobench.pipeline.config.LOSS_HPARAMS``) under their PLAN names. Only
+    the active loss's own names are present, so an override for a knob that
+    belongs to a DIFFERENT loss fails through the ordinary "unknown key" path
+    in ``hparams.apply_overrides_to_plan`` instead of silently doing nothing.
     """
     feat_dim = feature_stats["feature_dimension"]
     hidden_dim = 256
@@ -469,7 +479,7 @@ def _generate_survival_training_config(
         batch_size = 32
     batch_size = max(16, min(48, batch_size))
 
-    num_classes = nll_bins if survival_loss == "nllsurv" else 1
+    num_classes = nll_bins if survival_loss in DISCRETE_SURVIVAL_LOSSES else 1
 
     cfg = {
         "feature_dimension": feat_dim,
@@ -487,6 +497,7 @@ def _generate_survival_training_config(
         "num_classes": num_classes,
         "survival_loss": survival_loss,
     }
-    if survival_loss == "nllsurv":
+    if survival_loss in DISCRETE_SURVIVAL_LOSSES:
         cfg["nll_bins"] = nll_bins
+    cfg.update(loss_hparam_defaults(survival_loss))
     return cfg

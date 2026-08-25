@@ -78,6 +78,10 @@ _SENTINELS = {
     "learning_rate": 0.0123,
     "num_epochs": 91,
     "warmup_epochs": 2,
+    "nll_bins": 8,
+    "nllsurv_alpha": 0.55,
+    "deephit_alpha": 0.66,
+    "deephit_sigma": 0.44,
 }
 
 #: What _make_clam_args names each transported field on the args namespace
@@ -116,6 +120,10 @@ _MODEL_TYPE = {
 
 #: A realistic nnMIL plan `training_configuration` block, shaped like
 #: prepare.py's self-configured output (batch_size already planner-clamped).
+#: Carries ``nll_bins`` as a discrete-head (nllsurv/deephit) cell would —
+#: prepare.py omits the key entirely for cox/mse/mae, where it is correctly
+#: unreachable (see test_arm_hparams.py::test_nll_bins_raises_on_a_plan_
+#: without_the_key).
 _NNMIL_PLAN = {
     "batch_size": 16,
     "learning_rate": 3e-4,
@@ -127,6 +135,10 @@ _NNMIL_PLAN = {
     "hidden_dim": 256,
     "max_seq_length": 4096,
     "batch_sampler": "random",
+    "nll_bins": 4,
+    "nllsurv_alpha": 0.0,
+    "deephit_alpha": 0.2,
+    "deephit_sigma": 0.1,
 }
 
 

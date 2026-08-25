@@ -47,8 +47,8 @@ def _nnmil_plan_keys() -> set[str]:
     # Only the key SET matters here, so the statistics fed in are irrelevant.
     stats = {"feature_dimension": 1536, "recommended_max_seq_length": 4096}
     keys = set(_generate_training_config(stats, n_samples=400, n_classes=2, metric="auc"))
-    # Survival plans add their own keys; both shapes must be accounted for.
-    for loss in ("cox", "nllsurv"):
+    # Survival plans add their own keys; every shape must be accounted for.
+    for loss in ("cox", "nllsurv", "deephit"):
         keys |= set(_generate_training_config(
             stats, n_samples=400, task_type="survival", survival_loss=loss,
         ))
