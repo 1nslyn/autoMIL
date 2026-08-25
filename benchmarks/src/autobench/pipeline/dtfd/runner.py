@@ -20,7 +20,12 @@ from autobench.pipeline.dtfd.config import DTFDConfig
 from autobench.pipeline.dtfd.dataset import load_dtfd_split, load_dtfd_survival_split
 from autobench.pipeline.dtfd.survival_train import train_dtfd_survival_fold
 from autobench.pipeline.dtfd.train import train_dtfd_fold
-from autobench.pipeline.hparams import all_overrides, apply_overrides
+from autobench.pipeline.hparams import (
+    all_overrides,
+    apply_overrides,
+    split_head_overrides,
+)
+from autobench.pipeline.survival_heads import resolve_head
 from autobench.pipeline.results_cache import resolve_results_dir
 from autobench.pipeline.evaluate import (
     compute_confidence_intervals,
@@ -79,7 +84,17 @@ def run_dtfd_experiment(
     # truth for its paper-exact defaults (lr Main:29, wd Main:30); only
     # explicitly-set overrides are layered on (note: its field is `wd`, mapped by
     # FIELD_ALIASES so a canonical `weight_decay` override still lands).
-    cfg = apply_overrides(cfg, all_overrides(exp_cfg), arm="dtfd")
+    # The survival head's knobs are not DTFDConfig fields — peel them off
+    # before the arm slice, then resolve them through the shared head table.
+    head, arm_overrides = split_head_overrides(
+        all_overrides(exp_cfg), arm="dtfd", survival_loss=exp_cfg.survival_loss,
+    )
+    cfg = apply_overrides(cfg, arm_overrides, arm="dtfd")
+    survival_loss = exp_cfg.survival_loss or "nllsurv"
+    nll_bins, loss_kwargs = (
+        resolve_head(survival_loss, head, exp_cfg.task.nll_bins)
+        if exp_cfg.is_survival else (exp_cfg.task.nll_bins, {})
+    )
     torch_device = torch.device(device)
     policy_runtime = PolicyRuntime.from_experiment(exp_cfg)
 
@@ -135,9 +150,9 @@ def run_dtfd_experiment(
             test_samples = load_dtfd_survival_split(task_csv, split_csv, h5_dir, "test")
             raw = train_dtfd_survival_fold(
                 train_samples, val_samples, test_samples,
-                embed_dim=exp_cfg.embed_dim, nll_bins=exp_cfg.task.nll_bins,
+                embed_dim=exp_cfg.embed_dim, nll_bins=nll_bins,
                 cfg=cfg, device=torch_device, seed=exp_cfg.train.seed + fold,
-                survival_loss=exp_cfg.survival_loss or "nllsurv",
+                survival_loss=survival_loss, loss_kwargs=loss_kwargs,
                 policy_runtime=fold_policy_runtime,
                 fold_dir=fold_dir,
             )

@@ -25,9 +25,11 @@ from autobench.pipeline.clam.dataset import load_survival_fold_splits
 from autobench.pipeline.config import ExperimentConfig, TrainConfig
 from autobench.pipeline.evaluate import file_sha256_or_none, write_survival_predictions_csv
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.hparams import all_overrides, split_head_overrides
 from autobench.pipeline.survival_heads import (
     build_loss,
     head_width,
+    resolve_head,
     risk_from_logits,
     uses_time_bins,
 )
@@ -143,7 +145,12 @@ def train_survival_fold(
     _seed(exp_cfg.train.seed)
     loss_type = exp_cfg.survival_loss or "cox"
     is_binned = uses_time_bins(loss_type)
-    n_bins = exp_cfg.task.nll_bins
+    # The head's own knobs ride the arm-independent head channel, not the
+    # CLAM transport — peel and resolve them the way every other arm does.
+    _head, _ = split_head_overrides(
+        all_overrides(exp_cfg), arm="clam", survival_loss=loss_type,
+    )
+    n_bins, loss_kwargs = resolve_head(loss_type, _head, exp_cfg.task.nll_bins)
     n_out = head_width(loss_type, n_bins)
     model_type = exp_cfg.model.model_type
 
@@ -157,7 +164,7 @@ def train_survival_fold(
         model_type, n_out, exp_cfg.embed_dim, exp_cfg.model.dropout, exp_cfg.model.model_size,
     ).to(device)
 
-    loss_fn = build_loss(loss_type)
+    loss_fn = build_loss(loss_type, **loss_kwargs)
     edges = (
         _event_time_bin_edges(
             [s["time"] for s in train], [s["status"] for s in train], n_bins,

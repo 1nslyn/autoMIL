@@ -18,7 +18,7 @@ from dataclasses import fields as dc_fields
 import pytest
 
 from autobench.pipeline.abmil.config import ABMILConfig
-from autobench.pipeline.config import ModelConfig, TrainConfig
+from autobench.pipeline.config import HEAD_KNOBS, ModelConfig, TrainConfig
 from autobench.pipeline.dtfd.config import DTFDConfig
 from autobench.pipeline.search_space import (
     SEARCH_SPACE,
@@ -73,7 +73,12 @@ class TestDeclarationMatchesReality:
 
     @pytest.mark.parametrize("arm", sorted(SEARCH_SPACE))
     def test_every_declared_knob_actually_exists(self, arm):
-        real = ARM_FIELDS[arm]()
+        # An arm's reachable surface is its OWN config plus the shared survival
+        # head's knobs, which are real parameters of `survival_heads` rather
+        # than fields of any arm config (config.HEAD_KNOBS). That each one
+        # actually lands is pinned separately, per arm, by
+        # test_search_space_wiring.py::_assert_head_knob_reaches.
+        real = ARM_FIELDS[arm]() | HEAD_KNOBS
         phantom = sorted(declared_knobs(arm) - real)
         assert not phantom, f"{arm} declares knobs that do not exist: {phantom}"
 

@@ -50,7 +50,9 @@ for undeclared/locked names, never a silent re-clamp).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from autobench.pipeline.config import HEAD_KNOBS
 
 __all__ = [
     "ArmSearchSpace",
@@ -168,13 +170,7 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         tunable=frozenset({
             "hidden_dim", "max_seq_length", "batch_size", "batch_sampler",
             "learning_rate", "weight_decay", "num_epochs", "warmup_epochs",
-            "dropout", "patience", "nll_bins",
-            # Loss-level hyperparameters (config.LOSS_HPARAMS). Only present
-            # in a cell's plan under the matching survival_loss (prepare.py
-            # seeds just the active loss's own names), so overriding the
-            # WRONG loss's knob fails through the ordinary unknown-key path
-            # instead of silently doing nothing.
-            "nllsurv_alpha", "deephit_alpha", "deephit_sigma",
+            "dropout", "patience",
         }),
         locked={
             "feature_dimension": "derived from the encoder — part of the frozen substrate",
@@ -188,6 +184,17 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         source="computed at prep time in nnmil/prepare.py (nnU-Net-style self-configuration)",
     ),
 }
+
+#: The survival head is arm-independent — every arm builds it through the same
+#: ``survival_heads`` table — so its knobs are declared ONCE here and injected
+#: into every arm, rather than copied into five ``tunable`` sets that would
+#: then be free to drift apart. Only reachable on a survival experiment;
+#: ``hparams.split_head_overrides`` refuses them on a classification run.
+for _space in SEARCH_SPACE.values():
+    SEARCH_SPACE[_space.arm] = replace(
+        _space, tunable=_space.tunable | HEAD_KNOBS,
+    )
+del _space
 
 
 def declared_knobs(arm: str) -> frozenset[str]:

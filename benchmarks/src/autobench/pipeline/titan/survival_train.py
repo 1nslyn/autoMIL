@@ -27,9 +27,11 @@ from autobench.pipeline.titan.config import TitanHeadConfig, resolve_head_config
 from autobench.pipeline.titan.dataset import TitanSurvivalDataset
 from autobench.pipeline.titan.model import TitanLinearProbe
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.hparams import all_overrides, split_head_overrides
 from autobench.pipeline.survival_heads import (
     build_loss,
     head_width,
+    resolve_head,
     risk_from_logits,
     uses_time_bins,
 )
@@ -116,7 +118,14 @@ def train_titan_survival_fold(
     torch_device = torch.device(device if torch.cuda.is_available() else "cpu")
     survival_loss = exp_cfg.survival_loss or "cox"
     is_binned = uses_time_bins(survival_loss)
-    nll_bins = exp_cfg.task.nll_bins
+    # The head's own knobs ride the arm-independent head channel, not the
+    # TITAN head config — peel and resolve them as every other arm does.
+    _head, _ = split_head_overrides(
+        all_overrides(exp_cfg), arm="titan", survival_loss=survival_loss,
+    )
+    nll_bins, loss_kwargs = resolve_head(
+        survival_loss, _head, exp_cfg.task.nll_bins,
+    )
     n_out = head_width(survival_loss, nll_bins)
 
     model = TitanLinearProbe(exp_cfg.embed_dim, n_out).to(torch_device)
@@ -126,7 +135,7 @@ def train_titan_survival_fold(
     policy_runtime = policy_runtime or PolicyRuntime()
     optimizer = policy_runtime.wrap_optimizer(optimizer)
 
-    loss_fn = build_loss(survival_loss)
+    loss_fn = build_loss(survival_loss, **loss_kwargs)
     edges = (
         _event_time_bin_edges(train_ds.times, train_ds.statuses, nll_bins)
         if is_binned

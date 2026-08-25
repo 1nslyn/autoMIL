@@ -95,6 +95,7 @@ def train_abmil_survival_fold(
     seed: int,
     fold_dir: str,
     policy_runtime: PolicyRuntime | None = None,
+    loss_kwargs: dict | None = None,
 ) -> dict:
     """Train one ABMIL survival fold; return shared-schema c-index metrics.
 
@@ -123,7 +124,7 @@ def train_abmil_survival_fold(
             M=cfg.M, L=cfg.L, dropout=cfg.dropout,
         ).to(device)
 
-        loss_fn = build_loss(survival_loss)
+        loss_fn = build_loss(survival_loss, **(loss_kwargs or {}))
         edges = (
             _event_time_bin_edges(
                 [s.time for s in train_samples], [s.status for s in train_samples], nll_bins,

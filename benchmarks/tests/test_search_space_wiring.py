@@ -35,8 +35,11 @@ from autobench.pipeline.hparams import (
     apply_overrides,
     apply_overrides_to_exp_cfg,
     apply_overrides_to_plan,
+    split_head_overrides,
 )
+from autobench.pipeline.config import HEAD_KNOBS, LOSS_HPARAMS
 from autobench.pipeline.search_space import SEARCH_SPACE
+from autobench.pipeline.survival_heads import build_loss, head_width, resolve_head
 
 #: One type-plausible, non-default value per declared knob name (union across
 #: arms). A knob declared in search_space.py without an entry here fails the
@@ -120,10 +123,9 @@ _MODEL_TYPE = {
 
 #: A realistic nnMIL plan `training_configuration` block, shaped like
 #: prepare.py's self-configured output (batch_size already planner-clamped).
-#: Carries ``nll_bins`` as a discrete-head (nllsurv/deephit) cell would —
-#: prepare.py omits the key entirely for cox/mse/mae, where it is correctly
-#: unreachable (see test_arm_hparams.py::test_nll_bins_raises_on_a_plan_
-#: without_the_key).
+#: Carries ``nll_bins`` as a discrete-head cell would. The loss
+#: hyperparameters are deliberately absent: they ride the arm-independent head
+#: channel, never the plan (config.HEAD_KNOBS).
 _NNMIL_PLAN = {
     "batch_size": 16,
     "learning_rate": 3e-4,
@@ -136,18 +138,28 @@ _NNMIL_PLAN = {
     "max_seq_length": 4096,
     "batch_sampler": "random",
     "nll_bins": 4,
-    "nllsurv_alpha": 0.0,
-    "deephit_alpha": 0.2,
-    "deephit_sigma": 0.1,
 }
 
 
-def _exp_with_override(arm: str, knob: str, value) -> ExperimentConfig:
+#: The loss each head knob configures — ``nll_bins`` belongs to both discrete
+#: heads, so any of them exercises it.
+_HEAD_KNOB_LOSS = {
+    "nll_bins": "deephit",
+    "deephit_alpha": "deephit",
+    "deephit_sigma": "deephit",
+    "nllsurv_alpha": "nllsurv",
+}
+
+
+def _exp_with_override(
+    arm: str, knob: str, value, *, survival_loss: str | None = None,
+) -> ExperimentConfig:
     """An ExperimentConfig carrying one override on the REAL opaque channel."""
     return ExperimentConfig(
         task=TaskConfig(
             name="brca", label_col="label",
             label_dict={"neg": 0, "pos": 1}, n_classes=2,
+            task_type="survival" if survival_loss else "classification",
         ),
         encoder_key="conch_v15",
         embed_dim=64,
@@ -155,12 +167,16 @@ def _exp_with_override(arm: str, knob: str, value) -> ExperimentConfig:
         train=TrainConfig(),
         framework=_FRAMEWORK[arm],
         strategy="standard",
+        survival_loss=survival_loss,
         hparam_overrides={knob: value},
     )
 
 
 def _assert_reaches(arm: str, knob: str, sentinel) -> None:
     """Run the arm's own application seam and assert the knob landed."""
+    if knob in HEAD_KNOBS:
+        _assert_head_knob_reaches(arm, knob, sentinel)
+        return
     exp = _exp_with_override(arm, knob, sentinel)
 
     if arm == "abmil":
@@ -206,6 +222,50 @@ def _assert_reaches(arm: str, knob: str, sentinel) -> None:
 
     else:  # pragma: no cover - SEARCH_SPACE gained an arm this suite ignores
         pytest.fail(f"no wiring path defined for arm {arm!r}")
+
+
+def _assert_head_knob_reaches(arm: str, knob: str, sentinel) -> None:
+    """Head knobs reach the HEAD, not the arm's config.
+
+    They configure the objective and output width every arm shares, so the
+    seam that consumes them is ``split_head_overrides`` -> ``resolve_head`` ->
+    ``build_loss`` — identical on all five arms, which is the whole point of
+    the head channel. Asserting against the arm dataclass (as the arm-knob
+    path does) would be asserting the wrong contract.
+    """
+    loss = _HEAD_KNOB_LOSS[knob]
+    exp = _exp_with_override(arm, knob, sentinel, survival_loss=loss)
+    head, rest = split_head_overrides(
+        all_overrides(exp), arm=arm, survival_loss=loss,
+    )
+    assert head == {knob: sentinel}, "head knob must be peeled off the arm slice"
+    assert rest == {}, "nothing but the head knob was set"
+    nll_bins, loss_kwargs = resolve_head(loss, head, 4)
+    if knob == "nll_bins":
+        assert nll_bins == sentinel
+        assert head_width(loss, nll_bins) == sentinel  # the head is built this wide
+    else:
+        kwarg = LOSS_HPARAMS[knob][1]
+        assert getattr(build_loss(loss, **loss_kwargs), kwarg) == sentinel
+
+
+def test_head_knobs_are_declared_on_every_arm():
+    """One declaration, every arm — the head is arm-independent, so a knob
+    reachable on nnMIL and not on ABMIL would be a channel-width confound of
+    exactly the kind this suite exists to prevent."""
+    for arm in SEARCH_SPACE:
+        assert HEAD_KNOBS <= SEARCH_SPACE[arm].tunable, arm
+
+
+def test_head_knobs_are_refused_on_a_classification_experiment():
+    """There is no head to configure, so honouring them is impossible and
+    dropping them would burn an attempt on a baseline-identical run."""
+    for knob in sorted(HEAD_KNOBS):
+        exp = _exp_with_override("abmil", knob, 4)
+        with pytest.raises(ValueError, match="survival"):
+            split_head_overrides(
+                all_overrides(exp), arm="abmil", survival_loss=None,
+            )
 
 
 def test_every_declared_knob_has_a_sentinel():

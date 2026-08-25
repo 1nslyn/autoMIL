@@ -18,10 +18,15 @@ import torch
 from autobench.pipeline.abmil.config import ABMILConfig
 from autobench.pipeline.abmil.dataset import load_abmil_split, load_abmil_survival_split
 from autobench.pipeline.abmil.survival_train import train_abmil_survival_fold
+from autobench.pipeline.survival_heads import resolve_head
 from autobench.pipeline.abmil.train import train_abmil_fold
 from autobench.pipeline.clam.runner import _write_fold_result_json
 from autobench.pipeline.config import ExperimentConfig
-from autobench.pipeline.hparams import all_overrides, apply_overrides
+from autobench.pipeline.hparams import (
+    all_overrides,
+    apply_overrides,
+    split_head_overrides,
+)
 from autobench.pipeline.results_cache import resolve_results_dir
 from autobench.pipeline.evaluate import (
     compute_confidence_intervals,
@@ -74,7 +79,17 @@ def run_abmil_experiment(
     # silently discarded. ABMILConfig stays the source of truth for defaults;
     # explicitly-set overrides are layered on top (None values are dropped, so an
     # unset flag can never pull this arm onto the shared schedule).
-    cfg = apply_overrides(cfg, all_overrides(exp_cfg), arm="abmil")
+    # The survival head's knobs are not ABMILConfig fields — peel them off
+    # before the arm slice, then resolve them through the shared head table.
+    head, arm_overrides = split_head_overrides(
+        all_overrides(exp_cfg), arm="abmil", survival_loss=exp_cfg.survival_loss,
+    )
+    cfg = apply_overrides(cfg, arm_overrides, arm="abmil")
+    survival_loss = exp_cfg.survival_loss or "cox"
+    nll_bins, loss_kwargs = (
+        resolve_head(survival_loss, head, exp_cfg.task.nll_bins)
+        if exp_cfg.is_survival else (exp_cfg.task.nll_bins, {})
+    )
     torch_device = torch.device(device)
     policy_runtime = PolicyRuntime.from_experiment(exp_cfg)
 
@@ -120,8 +135,9 @@ def run_abmil_experiment(
             test_samples = load_abmil_survival_split(task_csv, split_csv, h5_dir, "test")
             raw = train_abmil_survival_fold(
                 model_type, train_samples, val_samples, test_samples,
-                embed_dim=exp_cfg.embed_dim, survival_loss=exp_cfg.survival_loss or "cox",
-                nll_bins=exp_cfg.task.nll_bins, cfg=cfg, device=torch_device,
+                embed_dim=exp_cfg.embed_dim, survival_loss=survival_loss,
+                nll_bins=nll_bins, loss_kwargs=loss_kwargs,
+                cfg=cfg, device=torch_device,
                 seed=exp_cfg.train.seed + fold, fold_dir=fold_dir,
                 policy_runtime=fold_policy_runtime,
             )

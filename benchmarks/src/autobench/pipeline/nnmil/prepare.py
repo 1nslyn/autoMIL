@@ -15,7 +15,7 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES, loss_hparam_defaults
+from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES
 
 
 
@@ -456,12 +456,12 @@ def _generate_survival_training_config(
     trainers read them from the plan's config fallback. LR follows nnMIL's
     survival planner default (1e-4).
 
-    Also seeds ``survival_loss``'s own loss-hyperparameter defaults (e.g.
-    ``deephit_alpha``/``deephit_sigma`` — see
-    ``autobench.pipeline.config.LOSS_HPARAMS``) under their PLAN names. Only
-    the active loss's own names are present, so an override for a knob that
-    belongs to a DIFFERENT loss fails through the ordinary "unknown key" path
-    in ``hparams.apply_overrides_to_plan`` instead of silently doing nothing.
+    The head's own knobs (``nll_bins``'s override, the loss hyperparameters)
+    are deliberately NOT seeded here. They travel the arm-independent head
+    channel (``config.HEAD_KNOBS``) instead, so nnMIL resolves them exactly the
+    way the four adapter arms do — and so a plan cached from an older code
+    version cannot make them unreachable. ``nll_bins`` itself stays because the
+    plan is also what fixes ``num_classes`` at prep time.
     """
     feat_dim = feature_stats["feature_dimension"]
     hidden_dim = 256
@@ -499,5 +499,4 @@ def _generate_survival_training_config(
     }
     if survival_loss in DISCRETE_SURVIVAL_LOSSES:
         cfg["nll_bins"] = nll_bins
-    cfg.update(loss_hparam_defaults(survival_loss))
     return cfg

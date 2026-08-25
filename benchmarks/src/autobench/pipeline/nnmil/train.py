@@ -14,10 +14,11 @@ from autobench.pipeline.config import ExperimentConfig, get_nnmil_runtime_overri
 from autobench.pipeline.evaluate import file_sha256_or_none
 from autobench.pipeline.nnmil.evaluate import normalize_nnmil_metrics
 from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.hparams import all_overrides, split_head_overrides
 from autobench.pipeline.survival_heads import (
     DISCRETE_SURVIVAL_LOSSES,
     build_loss,
-    loss_kwargs_from_config,
+    resolve_head,
 )
 
 
@@ -38,17 +39,12 @@ def select_nnmil_trainer(task_type: str, survival_loss: str | None) -> str:
     return "survival"
 
 
-def resolve_nll_bins(plan: dict) -> int:
-    """The bin count to build the discrete head with, honoring an override.
+def plan_nll_bins(plan: dict) -> int:
+    """The plan's own bin count — the default the head channel overrides.
 
-    ``nll_bins`` starts life at plan TOP-level (prepare.py's self-configured
-    default). ``nnmil/runner.py`` layers hparam overrides only onto
-    ``plan["training_configuration"]`` and rewrites just that section into the
-    run's own plan copy — the top-level plan stays the pure self-configuration
-    artifact by design (see its docstring). So the training_configuration copy
-    must win when present; otherwise a tuned ``nll_bins`` would be computed,
-    written to the plan, and then silently ignored at train time — exactly the
-    H-3 defect this override machinery exists to prevent.
+    ``nll_bins`` is written at plan top level AND into
+    ``training_configuration`` (prepare.py fixes ``num_classes`` from it), so
+    prefer the latter and fall back.
     """
     return plan.get("training_configuration", {}).get(
         "nll_bins", plan.get("nll_bins", 4)
@@ -89,10 +85,12 @@ def train_nnmil_fold(
     task_type = plan.get("task_type", "classification")
     survival_loss = plan.get("survival_loss")
     kind = select_nnmil_trainer(task_type, survival_loss)
-    nll_bins = resolve_nll_bins(plan)
-    loss_kwargs = loss_kwargs_from_config(
-        survival_loss, plan.get("training_configuration", {}),
+    head, _ = split_head_overrides(
+        all_overrides(exp_cfg), arm="nnmil", survival_loss=survival_loss,
     )
+    nll_bins, loss_kwargs = resolve_head(
+        survival_loss, head, plan_nll_bins(plan),
+    ) if survival_loss else (plan_nll_bins(plan), {})
 
     # Set CUDA device for nnMIL
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", device.replace("cuda:", ""))

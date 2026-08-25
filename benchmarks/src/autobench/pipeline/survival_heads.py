@@ -193,15 +193,40 @@ SURVIVAL_HEADS: dict[str, SurvivalHead] = {
     ),
 }
 
-def loss_kwargs_from_config(loss_type: str, config: Mapping[str, Any]) -> dict[str, Any]:
-    """``loss_type``'s ``make_loss`` kwargs, read back out of a
-    ``training_configuration`` (or equivalent) mapping seeded by
-    :func:`loss_hparam_defaults` and possibly overridden since."""
-    return {
-        kwarg: config[name]
-        for name, (owner, kwarg, _default) in LOSS_HPARAMS.items()
-        if owner == loss_type and name in config
-    }
+def loss_kwargs_for(loss_type: str, head: Mapping[str, Any]) -> dict[str, Any]:
+    """``loss_type``'s ``make_loss`` kwargs, taken from this cell's head knobs.
+
+    ``head`` is the whole head slice (``hparams.split_head_overrides``), so it
+    may carry a knob belonging to a DIFFERENT loss. That is refused here rather
+    than dropped: ``deephit_sigma`` on a cell training ``nllsurv`` is a request
+    that cannot be honoured, and silently ignoring it would spend an attempt
+    on a run identical to its parent — the H-3 failure mode this whole override
+    system exists to convert into a loud error.
+    """
+    kwargs: dict[str, Any] = {}
+    for name, (owner, kwarg, _default) in LOSS_HPARAMS.items():
+        if name not in head:
+            continue
+        if owner != loss_type:
+            raise ValueError(
+                f"{name!r} configures the {owner!r} head, but this experiment "
+                f"trains {loss_type!r} — refusing to ignore it silently."
+            )
+        kwargs[kwarg] = head[name]
+    return kwargs
+
+
+def resolve_head(
+    loss_type: str, head: Mapping[str, Any], default_bins: int,
+) -> tuple[int, dict[str, Any]]:
+    """This experiment's effective ``(nll_bins, loss_kwargs)``.
+
+    One call per arm: the width the backbone must be built with, and the
+    objective's own hyperparameters, both after any override. ``default_bins``
+    is whatever the arm would have used before the head channel existed —
+    ``TaskConfig.nll_bins`` for the adapter arms, the plan's value for nnMIL.
+    """
+    return head.get("nll_bins", default_bins), loss_kwargs_for(loss_type, head)
 
 
 def head_for(loss_type: str) -> SurvivalHead:

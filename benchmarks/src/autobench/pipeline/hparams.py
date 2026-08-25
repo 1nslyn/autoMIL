@@ -46,6 +46,7 @@ from __future__ import annotations
 from dataclasses import fields, is_dataclass, replace
 from typing import Any, Mapping, TypeVar
 
+from autobench.pipeline.config import HEAD_KNOBS
 from autobench.pipeline.search_space import SEARCH_SPACE, declared_knobs, lock_reason
 
 __all__ = [
@@ -56,6 +57,7 @@ __all__ = [
     "apply_overrides_to_plan",
     "explicit_overrides",
     "overrides_from_exp_cfg",
+    "split_head_overrides",
 ]
 
 #: Never reported as an override, whatever their value: these are the evaluation
@@ -206,6 +208,50 @@ def _check_declared(arm: str, requested: str, resolved: str) -> None:
         f"(Add it to search_space.py if it should be searchable — an undeclared "
         f"knob is indistinguishable from an oversight.)"
     )
+
+
+def split_head_overrides(
+    overrides: Mapping[str, Any] | None,
+    *,
+    arm: str = "",
+    survival_loss: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Peel the survival-head knobs off; return ``(head, rest)``.
+
+    The head knobs (``config.HEAD_KNOBS``) configure the head every arm shares,
+    not the arm — so they are removed here, before ``rest`` is handed to the
+    arm's own config. Without the split, ``apply_overrides(ABMILConfig(), ...)``
+    would reject ``deephit_alpha`` as a knob ABMIL "has no such field" for,
+    which is true of the dataclass and false of the arm.
+
+    Both failure modes stay loud:
+
+    * a head knob on a classification experiment (``survival_loss is None``)
+      raises — there is no head to configure, so honouring it is impossible and
+      dropping it would burn an attempt on a baseline-identical run;
+    * a head knob the arm has not DECLARED raises through the same
+      ``_check_declared`` gate as every other knob.
+
+    Which loss owns which knob is not checked here — that needs the head table,
+    and ``survival_heads.loss_kwargs_for`` enforces it at the point of use.
+    """
+    head: dict[str, Any] = {}
+    rest: dict[str, Any] = {}
+    for name, value in (overrides or {}).items():
+        if value is None:
+            continue
+        if name not in HEAD_KNOBS:
+            rest[name] = value
+            continue
+        if survival_loss is None:
+            raise ValueError(
+                f"{name!r} configures a survival head, but this experiment is "
+                f"not a survival task. (Declared in search_space.py for the "
+                f"survival-capable arms; it has nothing to act on here.)"
+            )
+        _check_declared(arm, name, name)
+        head[name] = value
+    return head, rest
 
 
 def apply_overrides(

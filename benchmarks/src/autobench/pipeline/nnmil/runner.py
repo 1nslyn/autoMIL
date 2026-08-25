@@ -12,7 +12,11 @@ from autobench.pipeline.evaluate import (
     pooled_val_block,
     val_prediction_hashes,
 )
-from autobench.pipeline.hparams import all_overrides, apply_overrides_to_plan
+from autobench.pipeline.hparams import (
+    all_overrides,
+    apply_overrides_to_plan,
+    split_head_overrides,
+)
 from autobench.pipeline.nnmil.prepare import nnmil_plan_dir
 from autobench.pipeline.nnmil.train import train_nnmil_fold
 from autobench.pipeline.results_cache import resolve_results_dir
@@ -74,7 +78,12 @@ def run_nnmil_experiment(
     # hyperparameter component, and concurrent experiments cannot fight over it),
     # and a tuned run materialises its own derived plan inside its own results
     # directory — which is also where the provenance belongs.
-    _overrides = all_overrides(exp_cfg)
+    # The head knobs are peeled off first: they configure the shared survival
+    # head, not nnMIL's plan, and `train.py` resolves them straight from the
+    # override channel. Leaving them in would fail here as unknown plan keys.
+    _head, _overrides = split_head_overrides(
+        all_overrides(exp_cfg), arm="nnmil", survival_loss=exp_cfg.survival_loss,
+    )
     if _overrides:
         _plan_training_cfg = apply_overrides_to_plan(
             _plan_training_cfg, _overrides, arm="nnmil",

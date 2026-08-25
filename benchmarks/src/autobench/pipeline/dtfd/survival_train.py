@@ -266,6 +266,7 @@ def train_dtfd_survival_fold(
     survival_loss: str = "nllsurv",
     policy_runtime: PolicyRuntime | None = None,
     fold_dir: str | None = None,
+    loss_kwargs: dict | None = None,
 ) -> dict:
     """Train one DTFD-MIL survival (nllsurv) fold; return shared-schema c-index metrics.
 
@@ -288,7 +289,7 @@ def train_dtfd_survival_fold(
         cfg.validate(min_bag_size(train_samples))
 
         bundle = build_dtfd_bundle(embed_dim, nll_bins, cfg).to(device)
-        loss_fn = build_loss(survival_loss)
+        loss_fn = build_loss(survival_loss, **(loss_kwargs or {}))
         edges = _event_time_bin_edges(
             [s.time for s in train_samples], [s.status for s in train_samples], nll_bins,
         )

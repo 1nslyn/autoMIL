@@ -20,7 +20,7 @@ from autobench.pipeline.survival_heads import (
     build_loss,
     head_for,
     head_width,
-    loss_kwargs_from_config,
+    loss_kwargs_for,
     risk_from_logits,
     uses_time_bins,
 )
@@ -85,7 +85,7 @@ class TestLossKwargs:
     ONLY their own loss's — never another head's, silently."""
 
     def test_deephit_kwargs_reach_the_constructed_loss(self):
-        loss = build_loss("deephit", **loss_kwargs_from_config(
+        loss = build_loss("deephit", **loss_kwargs_for(
             "deephit", {"deephit_alpha": 0.6, "deephit_sigma": 0.3},
         ))
         assert (loss.alpha, loss.sigma) == (0.6, 0.3)
@@ -93,7 +93,7 @@ class TestLossKwargs:
     def test_nllsurv_alpha_reaches_the_constructed_loss(self):
         # build_loss() is what puts nnMIL on sys.path (see survival_heads._nnmil_loss);
         # the isinstance import must come after, not before.
-        loss = build_loss("nllsurv", **loss_kwargs_from_config(
+        loss = build_loss("nllsurv", **loss_kwargs_for(
             "nllsurv", {"nllsurv_alpha": 0.5},
         ))
         from nnMIL.training.losses.survival_loss_nll import NLLSurvLoss
@@ -101,19 +101,18 @@ class TestLossKwargs:
         assert isinstance(loss, NLLSurvLoss)
         assert loss.alpha == 0.5
 
-    def test_other_losses_own_names_are_ignored(self):
-        """A cell's plan carries only ITS active loss's names (prepare.py),
-        but the extractor is defensive too: it must not cross-wire even if a
-        caller hands it another loss's key by mistake."""
-        config = {"nllsurv_alpha": 0.9, "deephit_alpha": 0.6, "deephit_sigma": 0.3}
-        assert loss_kwargs_from_config("nllsurv", config) == {"alpha": 0.9}
-        assert loss_kwargs_from_config("deephit", config) == {
-            "alpha": 0.6, "sigma": 0.3,
-        }
+    def test_another_heads_knob_is_refused_not_dropped(self):
+        """The head slice is arm-wide, so it can carry a knob belonging to a
+        loss this cell is not training. Ignoring it would spend an attempt on a
+        parent-identical run, so it must raise."""
+        with pytest.raises(ValueError, match="deephit"):
+            loss_kwargs_for("nllsurv", {"deephit_sigma": 0.3})
+        with pytest.raises(ValueError, match="nllsurv"):
+            loss_kwargs_for("deephit", {"nllsurv_alpha": 0.9})
 
     def test_absent_keys_fall_back_to_make_loss_defaults(self):
-        assert loss_kwargs_from_config("deephit", {}) == {}
-        loss = build_loss("deephit", **loss_kwargs_from_config("deephit", {}))
+        assert loss_kwargs_for("deephit", {}) == {}
+        loss = build_loss("deephit", **loss_kwargs_for("deephit", {}))
         assert (loss.alpha, loss.sigma) == (0.2, 0.1)
 
 
