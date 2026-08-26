@@ -55,8 +55,8 @@ def _find_automil_dir() -> Path:
 
 
 def _find_git_root(start: Path | None = None) -> Path:
-    """Walk up from *start* (default: cwd) to find the git repo root."""
-    p = (start or Path.cwd()).resolve()
+    """Walk up from *start* (default: _PROJECT_OVERRIDE, else cwd) to find the git repo root."""
+    p = (start or _PROJECT_OVERRIDE or Path.cwd()).resolve()
     while p != p.parent:
         if (p / ".git").exists():
             return p
