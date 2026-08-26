@@ -33,15 +33,22 @@ ADAPTER_SURVIVAL_LOSSES: frozenset[str] = frozenset({"cox"}) | DISCRETE_SURVIVAL
 #: ``survival_heads.loss_kwargs_for`` refuses a knob belonging to a loss this
 #: cell is not training rather than silently ignoring it.
 #:
-#: Not ``cox``'s ``ties`` (breslow/efron): nnMIL's own vendored survival
-#: trainer builds cox's loss internally rather than through
-#: ``survival_heads.build_loss``, so there is nowhere for it to land yet —
-#: adding the override name here without that wiring would be the exact
-#: declared-but-unreachable defect this module exists to refuse.
-LOSS_HPARAMS: dict[str, tuple[str, str, float]] = {
+#: ``eps`` on every loss, and cox's ``strata``, are deliberately excluded:
+#: ``eps`` is a clamp for numerical stability with no modelling meaning, and
+#: ``strata`` has no caller anywhere in this pipeline that ever supplies a
+#: value — an override for it would be inert by construction, not tunable.
+#:
+#: ``cox``'s ``ties``/``reduction`` reach nnMIL through ``SurvivalTrainer``'s
+#: own ``loss_fn=`` injection seam (mirroring ``SurvivalPorpoiseTrainer``,
+#: see ``pipeline/nnmil/train.py``) — the four adapter arms already route
+#: every loss type through ``survival_heads.build_loss`` uniformly.
+LOSS_HPARAMS: dict[str, tuple[str, str, float | str]] = {
     "nllsurv_alpha": ("nllsurv", "alpha", 0.0),
+    "nllsurv_reduction": ("nllsurv", "reduction", "mean"),
     "deephit_alpha": ("deephit", "alpha", 0.2),
     "deephit_sigma": ("deephit", "sigma", 0.1),
+    "cox_ties": ("cox", "ties", "breslow"),
+    "cox_reduction": ("cox", "reduction", "mean"),
 }
 
 #: The knobs that configure the survival HEAD rather than any one arm.

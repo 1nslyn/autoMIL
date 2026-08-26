@@ -115,6 +115,20 @@ class TestLossKwargs:
         loss = build_loss("deephit", **loss_kwargs_for("deephit", {}))
         assert (loss.alpha, loss.sigma) == (0.2, 0.1)
 
+    def test_cox_ties_reaches_the_constructed_loss(self):
+        loss = build_loss("cox", **loss_kwargs_for("cox", {"cox_ties": "efron"}))
+        assert loss.ties == "efron"
+
+    def test_cox_reduction_reaches_the_constructed_loss(self):
+        loss = build_loss("cox", **loss_kwargs_for("cox", {"cox_reduction": "sum"}))
+        assert loss.reduction == "sum"
+
+    def test_nllsurv_reduction_reaches_the_constructed_loss(self):
+        loss = build_loss("nllsurv", **loss_kwargs_for(
+            "nllsurv", {"nllsurv_reduction": "sum"},
+        ))
+        assert loss.reduction == "sum"
+
 
 # ---------------------------------------------------------------------------
 # Risk orientation — higher risk must mean an earlier event, for every head

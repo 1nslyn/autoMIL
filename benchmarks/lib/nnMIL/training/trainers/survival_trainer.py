@@ -82,13 +82,19 @@ def _risk_from_preds(preds, survival_loss):
 
 
 class SurvivalTrainer(BaseTrainer):
-    """Trainer for survival tasks (Cox/MSE/MAE loss, batch_size > 1)"""
-    
+    """Trainer for survival tasks (Cox/MSE/MAE loss, batch_size > 1).
+
+    Defaults to ``SurvivalLoss(loss_type=self.survival_loss)``. A caller that
+    owns the loss's own hyperparameters (e.g. cox's ``ties``/``reduction``)
+    can inject the objective with ``loss_fn=`` instead of naming it here.
+    """
+
     def __init__(self, plan_path, model_type, fold=None, **kwargs):
         super().__init__(plan_path, model_type, fold, **kwargs)
-        
+
         # Survival-specific initialization
         self.survival_loss = kwargs.get('survival_loss', self.config.get('survival_loss', 'cox'))
+        self.loss_fn = kwargs.get('loss_fn')
         self.logger.info(f"Survival task initialized")
         self.logger.info(f"Survival loss: {self.survival_loss}")
     
@@ -209,7 +215,7 @@ class SurvivalTrainer(BaseTrainer):
             optimizer = self.policy_runtime.wrap_optimizer(optimizer)
         
         # Setup loss function
-        loss_fn = SurvivalLoss(loss_type=self.survival_loss)
+        loss_fn = self.loss_fn if self.loss_fn is not None else SurvivalLoss(loss_type=self.survival_loss)
         
         # Setup LR scheduler
         num_epochs = self.config.get('num_epochs', 100)

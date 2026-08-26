@@ -127,6 +127,7 @@ def train_nnmil_fold(
         trainer = SurvivalTrainer(
             **common,
             survival_loss=survival_loss,
+            loss_fn=build_loss(survival_loss, **loss_kwargs),
             **extra_kwargs,
         )
     else:

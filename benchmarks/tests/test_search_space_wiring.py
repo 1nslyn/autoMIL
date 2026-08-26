@@ -83,8 +83,11 @@ _SENTINELS = {
     "warmup_epochs": 2,
     "nll_bins": 8,
     "nllsurv_alpha": 0.55,
+    "nllsurv_reduction": "sum",
     "deephit_alpha": 0.66,
     "deephit_sigma": 0.44,
+    "cox_ties": "efron",
+    "cox_reduction": "sum",
 }
 
 #: What _make_clam_args names each transported field on the args namespace
@@ -148,6 +151,9 @@ _HEAD_KNOB_LOSS = {
     "deephit_alpha": "deephit",
     "deephit_sigma": "deephit",
     "nllsurv_alpha": "nllsurv",
+    "nllsurv_reduction": "nllsurv",
+    "cox_ties": "cox",
+    "cox_reduction": "cox",
 }
 
 
