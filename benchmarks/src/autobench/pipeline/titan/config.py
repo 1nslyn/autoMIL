@@ -73,12 +73,27 @@ def resolve_head_config(
     ``apply_train_overrides`` at the runner level (before results-dir
     resolution and ``exp_cfg.save``), so by the time a trainer calls this,
     ``exp_cfg.train`` is already effective.
+
+    Also peels off ``config.HEAD_KNOBS`` (``nll_bins`` and the per-loss
+    hyperparameters) via ``split_head_overrides`` — those configure the
+    arm-independent SURVIVAL head via ``survival_heads.resolve_head`` (called
+    separately in ``titan/survival_train.py``, after this), not TITAN's own
+    linear-probe ``TitanHeadConfig``. Left in, they read as an unknown field
+    on this dataclass and crash every TITAN survival run that requests one —
+    the same defect CLAM's ``apply_overrides_to_exp_cfg`` had before it
+    learned to peel them off the same way. Going through
+    ``split_head_overrides`` here (rather than a bare exclusion) keeps this
+    call, not a silent drop, the enforcement point for the classification
+    case too: a head knob on a non-survival experiment still raises, with
+    the same message every other arm gives it.
     """
-    from autobench.pipeline.hparams import all_overrides, apply_overrides
+    from autobench.pipeline.hparams import all_overrides, apply_overrides, split_head_overrides
 
     if head_cfg is None:
         head_cfg = TitanHeadConfig()
-    head_overrides = {
-        k: v for k, v in all_overrides(exp_cfg).items() if k not in _TRAIN_SIDE
-    }
+    _head, rest = split_head_overrides(
+        all_overrides(exp_cfg), arm="titan",
+        survival_loss=getattr(exp_cfg, "survival_loss", None),
+    )
+    head_overrides = {k: v for k, v in rest.items() if k not in _TRAIN_SIDE}
     return apply_overrides(head_cfg, head_overrides, arm="titan")

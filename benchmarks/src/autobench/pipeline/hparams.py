@@ -316,8 +316,24 @@ def apply_overrides_to_exp_cfg(exp_cfg: Any, *, arm: str = "clam") -> None:
     than vanishing. Mutates ``exp_cfg`` in place. Must run before results-dir
     resolution and ``exp_cfg.save`` so CR-5b cache identity and the archived
     provenance record the effective values.
+
+    Head knobs (``config.HEAD_KNOBS`` — ``nll_bins`` and the per-loss
+    hyperparameters) configure the survival head every arm shares, not CLAM's
+    own transport, so they are peeled off first via ``split_head_overrides``
+    exactly as every sibling arm's runner already does. Left un-peeled they
+    fall through to the unknown-knob branch below and crash CLAM survival
+    runs that request them — ``exp_cfg.model``/``exp_cfg.train`` have no such
+    field, and neither did ABMIL/DTFD/nnMIL before this split existed there.
+    The survival trainer (``clam.survival_train``) re-derives the same head
+    slice from ``exp_cfg.hparam_overrides`` on its own, so discarding it here
+    (rather than applying it) does not drop the override.
     """
     overrides = getattr(exp_cfg, "hparam_overrides", None)
+    if not overrides:
+        return
+    _head, overrides = split_head_overrides(
+        overrides, arm=arm, survival_loss=getattr(exp_cfg, "survival_loss", None),
+    )
     if not overrides:
         return
     remaining = {k: v for k, v in overrides.items() if v is not None}
