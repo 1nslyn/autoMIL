@@ -615,7 +615,7 @@ def _empty_report() -> ActivityReport:
 def _parse_active_samples(exposition: str) -> dict[str, float]:
     if not isinstance(exposition, str):
         raise ActivityError("Prometheus metrics payload must be text")
-    by_series: dict[tuple[str, str], float] = {}
+    by_series: dict[tuple[str, str, str], float] = {}
     for raw_line in exposition.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -634,13 +634,22 @@ def _parse_active_samples(exposition: str) -> dict[str, float]:
         activity_type = _identifier(attributes.get("type"), "type")
         if activity_type not in {"cli", "user"}:
             raise ActivityError(f"unsupported active-time type {activity_type!r}")
-        key = (session_id, activity_type)
+        # A mid-session `/login` re-registers this session's counters under
+        # the new account rather than replacing them, so one session_id can
+        # carry disjoint series per account (claude_code_active_time_total's
+        # own user_account_uuid label distinguishes them). Keying on account
+        # too — instead of (session_id, type) alone — lets the sum below add
+        # those genuinely disjoint segments together instead of raising on
+        # what looks like, but is not, the same series reported twice. A true
+        # duplicate (same session, type, AND account) still raises.
+        account = attributes.get("user_account_uuid", "")
+        key = (session_id, activity_type, account)
         if key in by_series:
             raise ActivityError(f"duplicate active-time series {key!r}")
         by_series[key] = _prometheus_number(match.group("value"))
 
     samples: dict[str, float] = {}
-    for (session_id, _), value in by_series.items():
+    for (session_id, _, _), value in by_series.items():
         samples[session_id] = samples.get(session_id, 0.0) + value
     return samples
 
