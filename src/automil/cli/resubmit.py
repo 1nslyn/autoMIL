@@ -2,7 +2,7 @@
 
 Workflow:
   1. Look up node_id in graph.json (hard-fail if unknown).
-  2. Hard-fail if node is not in a terminal state (completed | crashed | cancelled).
+  2. Hard-fail if node is not in a terminal state (completed | crash | cancelled).
   3. Read overlay files from archive/<node_id>/ (exclude result.json + *_running_spec.json).
   4. Generate a NEW node_id via graph.next_id() — never reuse the old one (D-67 step 3).
   5. Read archived spec to reconstruct JobSpec fields.
@@ -28,7 +28,7 @@ from automil.cli.lifecycle._shared import _get_node_or_die
 
 logger = logging.getLogger(__name__)
 
-_TERMINAL_STATES = frozenset({"completed", "crashed", "cancelled", "budget_killed"})
+_TERMINAL_STATES = frozenset({"completed", "crash", "cancelled", "budget_killed"})
 
 # Overlay files to exclude when re-submitting: result data and running specs.
 _EXCLUDE_SUFFIXES = frozenset({".tmp"})
@@ -66,7 +66,7 @@ def resubmit(node_id: str) -> None:
 
     Hard-fails if:
       - node_id is not in graph.json.
-      - node is not in a terminal state (completed | crashed | cancelled).
+      - node is not in a terminal state (completed | crash | cancelled).
       - archive/<node_id>/ does not exist or has no overlay files.
       - backend name is not in the BACKENDS registry.
     """
@@ -85,7 +85,7 @@ def resubmit(node_id: str) -> None:
     if state not in _TERMINAL_STATES:
         raise click.ClickException(
             f"Refusing to resubmit: node {node_id!r} is in state {state!r}. "
-            f"Only terminal nodes (completed | crashed | cancelled) can be resubmitted. "
+            f"Only terminal nodes (completed | crash | cancelled) can be resubmitted. "
             f"Use `automil status` to check current state."
         )
 
