@@ -11,6 +11,7 @@ import pytest
 import torch
 
 from autobench.pipeline.config import (
+    SLIDE_EMBEDDING_FRAMEWORKS,
     BenchmarkConfig,
     ExperimentConfig,
     Framework,
@@ -21,7 +22,7 @@ from autobench.pipeline.config import (
 )
 from autobench.pipeline.orchestrator import (
     _MODEL_BASE_VRAM,
-    _prepare_titan_plans,
+    _prepare_slide_embedding_plans,
 )
 from _helpers import make_test_ds
 
@@ -48,8 +49,17 @@ class TestFrameworkEnum:
     def test_abmil_registered(self):
         assert Framework.ABMIL.value == "abmil"
 
-    def test_exactly_five_frameworks(self):
-        assert {f.value for f in Framework} == {"clam", "nnmil", "dtfd", "titan", "abmil"}
+    def test_exactly_six_frameworks(self):
+        assert {f.value for f in Framework} == {
+            "clam", "nnmil", "dtfd", "titan", "abmil", "prism2_survival",
+        }
+
+    def test_slide_embedding_frameworks_are_the_frozen_embedding_arms(self):
+        # Membership here is what routes an arm to the shared frozen-embedding
+        # runner and pins encoder_key to the framework value.
+        assert {f.value for f in SLIDE_EMBEDDING_FRAMEWORKS} == {
+            "titan", "prism2_survival",
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +189,7 @@ class TestVramAndPrepStubs:
 
     def test_titan_prepare_noop_on_empty_experiment_list(self):
         """No TITAN experiments -> no-op, not a crash (cfg is unused in that path)."""
-        _prepare_titan_plans(None, [])
+        _prepare_slide_embedding_plans(None, [])
 
     # Full TITAN prepare behavior (manifest write, dimension detection,
     # fail-fast on missing features) is covered by

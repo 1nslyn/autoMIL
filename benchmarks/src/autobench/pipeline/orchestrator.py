@@ -18,6 +18,7 @@ from tqdm import tqdm
 
 from autobench.config import DatasetConfig
 from autobench.pipeline.config import (
+    SLIDE_EMBEDDING_FRAMEWORKS,
     BenchmarkConfig,
     ExperimentConfig,
     Framework,
@@ -192,6 +193,7 @@ _MODEL_BASE_VRAM: dict[str, float] = {  # GB at embed_dim=768
     "trans_mil": 12.0,
     "vision_transformer": 16.0,
     "titan": 2.0,
+    "prism2_survival": 2.0,
     "abmil": 3.0,
     "abmil_gated": 3.0,
 }
@@ -295,33 +297,35 @@ def _prepare_data(cfg: BenchmarkConfig, ds: DatasetConfig) -> None:
     )
 
 
-def _prepare_titan_plans(
+def _prepare_slide_embedding_plans(
     cfg: BenchmarkConfig,
     experiments: list[ExperimentConfig],
     registries: Registries | None = None,
     dataset_name: str = "dataset",
 ) -> None:
-    """Validate TITAN slide-level features for the grid (design spec §7).
+    """Validate pre-extracted slide-level features for the grid (design spec §7).
 
-    TITAN pins ``encoder_key="titan"``, so unlike nnMIL/DTFD (which key
-    prep by (task, encoder, strategy)) there is nothing to vary except the
-    task -- one manifest per unique task_name covers every TITAN
-    experiment in the grid.
+    A slide-embedding framework pins ``encoder_key`` to its own pseudo-key, so
+    unlike nnMIL/DTFD (which key prep by (task, encoder, strategy)) the only
+    axes here are the task and the encoder -- one manifest per (task, encoder)
+    covers every such experiment in the grid.
     """
     from autobench.pipeline.titan.prepare import prepare_titan_experiment
 
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for exp in experiments:
-        if exp.framework != Framework.TITAN:
+        if exp.framework not in SLIDE_EMBEDDING_FRAMEWORKS:
             continue
-        if exp.task.name in seen:
+        key = (exp.task.name, exp.encoder_key)
+        if key in seen:
             continue
-        seen.add(exp.task.name)
+        seen.add(key)
 
         prepare_titan_experiment(
             benchmark_dir=cfg.benchmark_dir,
             task_name=exp.task.name,
             features_base_dir=cfg.features_base_dir,
+            encoder_key=exp.encoder_key,
         )
 
 
@@ -435,7 +439,9 @@ def _run_single_experiment_dispatch(
         elif exp_cfg.framework == Framework.DTFD:
             from autobench.pipeline.dtfd import run_dtfd_experiment
             return run_dtfd_experiment(exp_cfg, benchmark_dir, device=str(device))
-        elif exp_cfg.framework == Framework.TITAN:
+        elif exp_cfg.framework in SLIDE_EMBEDDING_FRAMEWORKS:
+            # One frozen-slide-embedding runner serves every such arm; it reads
+            # its features and manifest from exp_cfg.encoder_key.
             from autobench.pipeline.titan import run_titan_experiment
             return run_titan_experiment(exp_cfg, benchmark_dir, device=str(device))
         elif exp_cfg.framework == Framework.ABMIL:
@@ -476,9 +482,13 @@ def run_benchmark(
         print("=" * 60)
         _prepare_nnmil_plans(cfg, bag_experiments, registries=registries, dataset_name=dataset_name)
 
-    titan_experiments = [e for e in experiments if e.framework == Framework.TITAN]
-    if titan_experiments:
-        _prepare_titan_plans(cfg, titan_experiments, registries=registries, dataset_name=dataset_name)
+    slide_experiments = [
+        e for e in experiments if e.framework in SLIDE_EMBEDDING_FRAMEWORKS
+    ]
+    if slide_experiments:
+        _prepare_slide_embedding_plans(
+            cfg, slide_experiments, registries=registries, dataset_name=dataset_name,
+        )
 
     experiments.sort(key=lambda e: (e.encoder_key, e.task.name, e.model.model_type))
     completed = reconcile_completed(
@@ -649,9 +659,13 @@ def run_benchmark_multigpu(
         print("=" * 60)
         _prepare_nnmil_plans(cfg, bag_experiments, registries=registries, dataset_name=dataset_name)
 
-    titan_experiments = [e for e in experiments if e.framework == Framework.TITAN]
-    if titan_experiments:
-        _prepare_titan_plans(cfg, titan_experiments, registries=registries, dataset_name=dataset_name)
+    slide_experiments = [
+        e for e in experiments if e.framework in SLIDE_EMBEDDING_FRAMEWORKS
+    ]
+    if slide_experiments:
+        _prepare_slide_embedding_plans(
+            cfg, slide_experiments, registries=registries, dataset_name=dataset_name,
+        )
 
     expected_experiment_ids = {e.experiment_id for e in experiments}
     completed = reconcile_completed(

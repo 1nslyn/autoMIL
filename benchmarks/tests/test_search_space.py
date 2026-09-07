@@ -64,6 +64,12 @@ ARM_FIELDS = {
         # TITAN reads these two straight off the shared TrainConfig
         | {"max_epochs", "early_stopping"}
     ),
+    # PRISM2-survival shares TITAN's frozen-embedding linear probe, so it
+    # shares the head config and the same two TrainConfig-side fields.
+    "prism2_survival": lambda: (
+        {f.name for f in dc_fields(TitanHeadConfig)}
+        | {"max_epochs", "early_stopping"}
+    ),
     "nnmil": _nnmil_plan_keys,
 }
 

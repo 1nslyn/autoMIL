@@ -108,7 +108,10 @@ def train_titan_survival_fold(
     metrics_path = os.path.join(fold_dir, "metrics.json")
 
     if os.path.exists(metrics_path):
-        print(f"\n    [TITAN-surv fold {fold}] already completed, loading from disk")
+        print(
+            f"\n    [{exp_cfg.model.model_type}-surv fold {fold}] "
+            "already completed, loading from disk"
+        )
         with open(metrics_path) as f:
             return json.load(f)
 
@@ -149,7 +152,7 @@ def train_titan_survival_fold(
 
     early_stopping = EarlyStoppingSurvival(
         patience=head_cfg.patience, verbose=True, metric="c_index",
-        save_dir=fold_dir, model_type="titan", mode="min",
+        save_dir=fold_dir, model_type=exp_cfg.model.model_type, mode="min",
     )
 
     def _batch_loss(embeddings: torch.Tensor, status: torch.Tensor, time_: torch.Tensor) -> torch.Tensor:
@@ -208,7 +211,7 @@ def train_titan_survival_fold(
 
         v_loss, v_cidx = _val_loss(), _c_index(val_loader)
         print(
-            f"    [TITAN-surv fold {fold}] epoch {epoch + 1}: "
+            f"    [{exp_cfg.model.model_type}-surv fold {fold}] epoch {epoch + 1}: "
             f"val_loss={v_loss:.4f} val_c_index={v_cidx:.4f}"
         )
         # Always save the best (val-loss) checkpoint; early_stopping only gates
@@ -226,7 +229,7 @@ def train_titan_survival_fold(
     # in-memory best_model_state is a shallow copy aliasing the live params,
     # so it decays to the last epoch's weights. Mirrors CLAM.
     restored = False
-    best_path = os.path.join(fold_dir, "best_titan.pth")
+    best_path = os.path.join(fold_dir, f"best_{exp_cfg.model.model_type}.pth")
     if os.path.exists(best_path):
         model.load_state_dict(torch.load(best_path, map_location=torch_device))
         restored = True

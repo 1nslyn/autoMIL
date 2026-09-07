@@ -17,7 +17,7 @@ from autobench.pipeline.config import (
     build_registries,
 )
 from autobench.pipeline.orchestrator import (
-    _prepare_titan_plans,
+    _prepare_slide_embedding_plans,
     _run_single_experiment_dispatch,
 )
 from autobench.pipeline.splits import create_strategy_splits
@@ -180,7 +180,7 @@ class TestValidateTitanFeatures:
     def test_missing_features_raises_file_not_found(self, benchmark_dir, task_csv):
         empty_features_dir = os.path.join(benchmark_dir, "features_titan_empty")
         os.makedirs(empty_features_dir, exist_ok=True)
-        with pytest.raises(FileNotFoundError, match="Missing TITAN slide features"):
+        with pytest.raises(FileNotFoundError, match="Missing titan slide features"):
             validate_titan_features(task_csv, empty_features_dir)
 
     def test_partial_missing_features_raises(self, benchmark_dir, task_csv):
@@ -190,7 +190,7 @@ class TestValidateTitanFeatures:
         features_dir = os.path.join(benchmark_dir, "features_titan_partial")
         _write_titan_features(features_dir, partial_ids, dim=768)
 
-        with pytest.raises(FileNotFoundError, match="Missing TITAN slide features"):
+        with pytest.raises(FileNotFoundError, match="Missing titan slide features"):
             validate_titan_features(task_csv, features_dir)
 
 
@@ -415,12 +415,12 @@ class TestRunTitanExperiment:
 
     def test_missing_manifest_raises(self, benchmark_dir, task_csv, splits_2fold, titan_exp_cfg):
         """No prepare step run -> fail fast rather than crash deep in training."""
-        with pytest.raises(FileNotFoundError, match="TITAN manifest not found"):
+        with pytest.raises(FileNotFoundError, match="titan manifest not found"):
             run_titan_experiment(titan_exp_cfg, benchmark_dir, device="cpu")
 
 
 # ---------------------------------------------------------------------------
-# orchestrator.py -- _prepare_titan_plans + dispatch
+# orchestrator.py -- _prepare_slide_embedding_plans + dispatch
 # ---------------------------------------------------------------------------
 
 
@@ -461,7 +461,7 @@ class TestPrepareTitanPlansOrchestrator:
             make_test_ds(), benchmark_dir=benchmark_dir, features_base_dir=benchmark_dir,
         )
 
-        _prepare_titan_plans(cfg, [titan_exp, non_titan_exp], registries=registries)
+        _prepare_slide_embedding_plans(cfg, [titan_exp, non_titan_exp], registries=registries)
 
         manifest_path = os.path.join(benchmark_dir, "titan", "brca", "manifest.json")
         assert os.path.exists(manifest_path)

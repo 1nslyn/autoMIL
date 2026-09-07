@@ -113,6 +113,7 @@ _FRAMEWORK = {
     "abmil": Framework.ABMIL,
     "dtfd": Framework.DTFD,
     "titan": Framework.TITAN,
+    "prism2_survival": Framework.PRISM2,
     "nnmil": Framework.NNMIL,
 }
 
@@ -121,6 +122,7 @@ _MODEL_TYPE = {
     "abmil": "abmil",
     "dtfd": "dtfd_mil",
     "titan": "titan",
+    "prism2_survival": "prism2_survival",
     "nnmil": "ab_mil",
 }
 
@@ -197,7 +199,9 @@ def _assert_reaches(arm: str, knob: str, sentinel) -> None:
         cfg = apply_overrides(DTFDConfig(), all_overrides(exp), arm="dtfd")
         assert getattr(cfg, knob) == sentinel
 
-    elif arm == "titan":
+    elif arm in ("titan", "prism2_survival"):
+        # One seam serves every SLIDE_EMBEDDING_FRAMEWORKS arm; the arm label
+        # comes off exp.framework, so both route to their own declared space.
         from autobench.pipeline.titan.config import (
             apply_train_overrides,
             resolve_head_config,

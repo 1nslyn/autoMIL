@@ -165,6 +165,22 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         },
         source="TitanHeadConfig (titan/config.py) + shared TrainConfig",
     ),
+    # PRISM2-survival rides the same frozen-embedding linear probe as TITAN, so
+    # it declares the same knobs. Registering it is not optional: an arm absent
+    # from SEARCH_SPACE has A-2 declared-knob enforcement skipped entirely.
+    "prism2_survival": ArmSearchSpace(
+        arm="prism2_survival",
+        tunable=frozenset({
+            "lr", "weight_decay", "patience", "max_epochs", "early_stopping",
+        }),
+        locked={
+            "head": (
+                "only 'linear' is implemented — the design spec's locked "
+                "frozen-embedding linear probe"
+            ),
+        },
+        source="TitanHeadConfig (titan/config.py) + shared TrainConfig",
+    ),
     "nnmil": ArmSearchSpace(
         arm="nnmil",
         tunable=frozenset({

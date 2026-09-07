@@ -57,7 +57,9 @@ def apply_train_overrides(exp_cfg: Any) -> None:
         k: v for k, v in opaque.items() if k in _TRAIN_SIDE and v is not None
     }
     if train_slice:
-        exp_cfg.train = apply_overrides(exp_cfg.train, train_slice, arm="titan")
+        exp_cfg.train = apply_overrides(
+            exp_cfg.train, train_slice, arm=exp_cfg.framework.value,
+        )
 
 
 def resolve_head_config(
@@ -91,9 +93,13 @@ def resolve_head_config(
 
     if head_cfg is None:
         head_cfg = TitanHeadConfig()
+    # The arm label is the framework value: Framework values and arm names
+    # coincide for every arm, while encoder_key does not -- and an arm name
+    # absent from SEARCH_SPACE has A-2 declared-knob enforcement skipped.
+    arm = exp_cfg.framework.value
     _head, rest = split_head_overrides(
-        all_overrides(exp_cfg), arm="titan",
+        all_overrides(exp_cfg), arm=arm,
         survival_loss=getattr(exp_cfg, "survival_loss", None),
     )
     head_overrides = {k: v for k, v in rest.items() if k not in _TRAIN_SIDE}
-    return apply_overrides(head_cfg, head_overrides, arm="titan")
+    return apply_overrides(head_cfg, head_overrides, arm=arm)

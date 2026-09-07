@@ -28,6 +28,7 @@ from automil.cells.state import make_cell_id, normalize_mil_model
 
 from autobench.pipeline.config import (
     ADAPTER_SURVIVAL_LOSSES,
+    SLIDE_EMBEDDING_FRAMEWORKS,
     arm_admits_survival_loss,
 )
 
@@ -483,6 +484,12 @@ def _run_command(cell: Mapping[str, Any], stage: str) -> str:
     return shlex.join(tokens)
 
 
+#: Framework values whose encoder is a pre-extracted slide embedding, so a cell
+#: runs in the "slide" regime (one vector per slide) rather than over tiles.
+#: Mirrors pipeline.config.SLIDE_EMBEDDING_FRAMEWORKS, by value.
+_SLIDE_REGIME_FRAMEWORKS = frozenset({f.value for f in SLIDE_EMBEDDING_FRAMEWORKS})
+
+
 def _cell_record(
     *,
     dataset: str,
@@ -526,7 +533,7 @@ def _cell_record(
         "framework": framework,
         "model": model,
         "survival_loss": survival_loss,
-        "regime": "slide" if framework == "titan" else "tile",
+        "regime": "slide" if framework in _SLIDE_REGIME_FRAMEWORKS else "tile",
         "strategy": "standard",
         "seed": PROTOCOL["seed"],
         "dataset_config": dataset_config,

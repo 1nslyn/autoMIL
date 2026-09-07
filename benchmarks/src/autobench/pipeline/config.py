@@ -80,6 +80,15 @@ class Framework(str, Enum):
     DTFD = "dtfd"
     TITAN = "titan"
     ABMIL = "abmil"
+    PRISM2 = "prism2_survival"
+
+
+#: Frameworks whose "encoder" IS a frozen slide embedding: one pre-extracted
+#: vector per slide in ``features_<framework.value>/``, no tile-encoder or
+#: model_type axis to sweep, and only a head to train. The arm reads its
+#: features and manifest from ``encoder_key``, so adding a slide encoder here
+#: is the whole registration -- no per-encoder branch anywhere downstream.
+SLIDE_EMBEDDING_FRAMEWORKS = frozenset({Framework.TITAN, Framework.PRISM2})
 
 
 def arm_admits_survival_loss(
@@ -378,12 +387,12 @@ class BenchmarkConfig:
     nnmil_model_types: list[str] = field(default_factory=list)
     dtfd_model_types: list[str] = field(default_factory=list)
     abmil_model_types: list[str] = field(default_factory=list)
-    # Placeholder embed_dim for the TITAN pseudo-encoder. Per design spec §7
-    # this is only a grid-generation default -- the real dimension is read
-    # from the extracted slide-feature file at prepare time (TRIDENT emits
-    # 768-d); ``_prepare_titan_plans`` is responsible for validating/updating
-    # it against the actual feature file, never hard-coding it downstream.
-    titan_embed_dim: int = 768
+    # Placeholder embed_dim for every SLIDE_EMBEDDING_FRAMEWORKS pseudo-encoder.
+    # Per design spec §7 this is only a grid-generation default -- the real
+    # dimension is read from the extracted slide-feature file at prepare time
+    # (TITAN 768-d, PRISM2-survival 2560-d) and ``_prepare_slide_embedding_plans``
+    # validates it, so the value here is never hard-coded downstream.
+    slide_embed_dim: int = 768
     # H-5c: the seed axis. EMPTY means "one run at train.seed" — exactly the
     # single-seed grid, so a config that says nothing is unchanged. A non-empty
     # list turns the grid into a repeated-measures design: the SAME folds
@@ -545,11 +554,11 @@ def generate_all_experiments(
             model_types = [m for m in cfg.model_types if m in registries.model_registry]
         elif framework == Framework.DTFD:
             model_types = cfg.dtfd_model_types
-        elif framework == Framework.TITAN:
-            # TITAN *is* the encoder (a frozen slide embedding) -- there is no
-            # tile-encoder or model_type axis to sweep, so both are pinned to
-            # the pseudo-encoder key "titan" below (see design spec §7).
-            model_types = ["titan"]
+        elif framework in SLIDE_EMBEDDING_FRAMEWORKS:
+            # The framework *is* the encoder (a frozen slide embedding) -- there
+            # is no tile-encoder or model_type axis to sweep, so both are pinned
+            # to the pseudo-encoder key below (see design spec §7).
+            model_types = [framework.value]
         elif framework == Framework.NNMIL:
             model_types = cfg.nnmil_model_types
         elif framework == Framework.ABMIL:
@@ -579,20 +588,24 @@ def generate_all_experiments(
                     else [None]
                 )
 
-                # TITAN *is* the encoder -> pin the pseudo-key "titan"; every
-                # other framework sweeps the configured tile encoders.
-                encoder_keys = ["titan"] if framework == Framework.TITAN else cfg.encoder_keys
+                # A slide-embedding framework *is* the encoder -> pin its
+                # pseudo-key; every other framework sweeps the tile encoders.
+                encoder_keys = (
+                    [framework.value]
+                    if framework in SLIDE_EMBEDDING_FRAMEWORKS
+                    else cfg.encoder_keys
+                )
                 for encoder_key in encoder_keys:
                     for model_type in model_types:
                         if framework == Framework.CLAM:
                             model_cfg = registries.model_registry[model_type]
-                        elif framework == Framework.TITAN:
-                            model_cfg = ModelConfig(model_type="titan")
+                        elif framework in SLIDE_EMBEDDING_FRAMEWORKS:
+                            model_cfg = ModelConfig(model_type=framework.value)
                         else:
                             model_cfg = ModelConfig(model_type=model_type)
                         embed_dim = (
-                            cfg.titan_embed_dim
-                            if framework == Framework.TITAN
+                            cfg.slide_embed_dim
+                            if framework in SLIDE_EMBEDDING_FRAMEWORKS
                             else registries.encoder_dims[encoder_key]
                         )
                         for survival_loss in loss_values:

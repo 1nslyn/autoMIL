@@ -130,6 +130,24 @@ ARM_PROVENANCE: tuple[ArmProvenance, ...] = (
         ),
     ),
     ArmProvenance(
+        arm="prism2_survival",
+        source="TitanHeadConfig (titan/config.py) + shared TrainConfig",
+        matches_upstream=False,
+        trainer_provenance=(
+            "Benchmark-owned frozen-embedding linear-probe trainer, shared with "
+            "the TITAN arm. PRISM2-survival's own perceiver does the tile "
+            "aggregation offline, so nothing of the upstream model is trained "
+            "here and there is no upstream head loop to reproduce."
+        ),
+        note=(
+            "Slide embeddings are extracted offline by "
+            "scripts/extract_prism2_survival.py from Virchow2 class tokens "
+            "(features[:, :1280]) and frozen. MIXED head provenance, identical "
+            "to TITAN: lr/weight_decay/patience from TitanHeadConfig, "
+            "max_epochs and early_stopping off the shared TrainConfig."
+        ),
+    ),
+    ArmProvenance(
         arm="titan",
         source="TitanHeadConfig (titan/config.py) + shared TrainConfig",
         matches_upstream=False,

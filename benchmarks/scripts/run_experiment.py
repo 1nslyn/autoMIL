@@ -56,6 +56,7 @@ _sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), ".."
 from automil.runtime_helpers import register_sigterm_flush
 from autobench.config import load_dataset_config
 from autobench.pipeline.config import (
+    SLIDE_EMBEDDING_FRAMEWORKS,
     ExperimentConfig,
     Framework,
     ModelConfig,
@@ -71,7 +72,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--task", required=True, help="Task name (e.g., high_grade, pbrm1)")
     p.add_argument("--encoder", required=True, help="Encoder key (e.g., uni_v2)")
     p.add_argument("--model", required=True, help="Model type (e.g., clam_mb, ab_mil)")
-    p.add_argument("--framework", required=True, choices=["clam", "nnmil", "abmil", "dtfd", "titan"])
+    p.add_argument(
+        "--framework", required=True,
+        choices=["clam", "nnmil", "abmil", "dtfd", "titan", "prism2_survival"],
+    )
     p.add_argument("--strategy", default="standard", help="Split strategy")
     p.add_argument(
         "--benchmark-dir", "--benchmark_dir", dest="benchmark_dir", default=None,
@@ -680,11 +684,16 @@ def main() -> None:
         "abmil": Framework.ABMIL,
         "dtfd": Framework.DTFD,
         "titan": Framework.TITAN,
+        "prism2_survival": Framework.PRISM2,
     }
     framework = _FRAMEWORK_MAP[args.framework]
-    # TITAN has no tile-encoder axis: "titan" isn't in encoder_dims, so use a
-    # 768 placeholder -- run_titan_experiment overwrites it from the manifest dim.
-    embed_dim = 768 if framework == Framework.TITAN else registries.encoder_dims[args.encoder]
+    # A slide-embedding framework has no tile-encoder axis: its pseudo-key isn't
+    # in encoder_dims, so use a placeholder -- the runner overwrites it from the
+    # manifest's detected dimension.
+    embed_dim = (
+        768 if framework in SLIDE_EMBEDDING_FRAMEWORKS
+        else registries.encoder_dims[args.encoder]
+    )
 
     model_cfg = registries.model_registry.get(
         args.model, ModelConfig(model_type=args.model)
@@ -778,15 +787,18 @@ def main() -> None:
         automil_results_dir = os.path.join(automil_results_dir, "results")
         os.makedirs(automil_results_dir, exist_ok=True)
 
-    # Ensure data is prepared. TITAN skips the tile-encoder H5->PT step (no
-    # "features" key), so pass no encoder_keys.
+    # Ensure data is prepared. A slide-embedding arm skips the tile-encoder
+    # H5->PT step -- its H5 holds one "slide_feature" vector, not a "features"
+    # tile bag -- so pass no encoder_keys.
     if not args.skip_prep:
         from autobench.pipeline.prepare import prepare_all
         prepare_all(
             benchmark_dir=benchmark_dir,
             mapping_csv=ds.mapping_csv,
             features_base_dir=ds.features_base_dir,
-            encoder_keys=[] if framework == Framework.TITAN else [args.encoder],
+            encoder_keys=(
+                [] if framework in SLIDE_EMBEDDING_FRAMEWORKS else [args.encoder]
+            ),
             ds=ds,
             seed=train_cfg.seed,
             n_splits=exp_cfg.n_folds,  # CFG-01: use resolved value, not args.n_folds (may be None)
@@ -800,8 +812,8 @@ def main() -> None:
             wandb_project=None if args.no_wandb else f"{ds.name}-automil",
             results_dir=automil_results_dir,
         )
-    elif framework == Framework.TITAN:
-        # TITAN is a frozen per-slide embedding -- its own prep/runner, no H5-bag step.
+    elif framework in SLIDE_EMBEDDING_FRAMEWORKS:
+        # A frozen per-slide embedding -- its own prep/runner, no H5-bag step.
         from autobench.pipeline.titan.prepare import prepare_titan_experiment
         from autobench.pipeline.titan.runner import run_titan_experiment
         if not args.skip_prep:
@@ -809,6 +821,7 @@ def main() -> None:
                 benchmark_dir=benchmark_dir,
                 task_name=args.task,
                 features_base_dir=ds.features_base_dir,
+                encoder_key=exp_cfg.encoder_key,
             )
         summary = run_titan_experiment(
             exp_cfg, benchmark_dir, device=str(device),

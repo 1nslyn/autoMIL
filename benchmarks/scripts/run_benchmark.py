@@ -59,12 +59,13 @@ _FRAMEWORK_MAP: dict[str, Framework] = {
     "dtfd": Framework.DTFD,
     "titan": Framework.TITAN,
     "abmil": Framework.ABMIL,
+    "prism2_survival": Framework.PRISM2,
 }
 
-# L-1: source name shown in the empty-roster error, per framework. TITAN is
-# deliberately absent -- it has no model-type axis (generate_all_experiments
-# pins the "titan" pseudo-model unconditionally), so an empty roster is not
-# reachable for it.
+# L-1: source name shown in the empty-roster error, per framework. The
+# SLIDE_EMBEDDING_FRAMEWORKS arms are deliberately absent -- they have no
+# model-type axis (generate_all_experiments pins their pseudo-model
+# unconditionally), so an empty roster is not reachable for them.
 _ROSTER_SOURCE_NAMES: dict[Framework, str] = {
     Framework.CLAM: "--models / clam_models",
     Framework.DTFD: "--dtfd_models / dtfd_models",

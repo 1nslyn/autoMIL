@@ -46,12 +46,15 @@ def run_titan_experiment(
     cap-killed reconcile path would always report ``partial_folds=0`` for
     a cap-killed TITAN node even if several folds had completed.
     """
+    # A slide-embedding framework's encoder_key names both its features dir and
+    # its manifest dir, so this one runner serves every arm in
+    # SLIDE_EMBEDDING_FRAMEWORKS without a per-encoder branch.
     manifest_path = os.path.join(
-        benchmark_dir, "titan", exp_cfg.task.name, "manifest.json",
+        benchmark_dir, exp_cfg.encoder_key, exp_cfg.task.name, "manifest.json",
     )
     if not os.path.exists(manifest_path):
         raise FileNotFoundError(
-            f"TITAN manifest not found: {manifest_path}. "
+            f"{exp_cfg.encoder_key} manifest not found: {manifest_path}. "
             "Run data preparation first."
         )
     with open(manifest_path) as f:

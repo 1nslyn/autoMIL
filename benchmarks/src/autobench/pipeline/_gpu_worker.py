@@ -88,7 +88,7 @@ def run_single_experiment(
 
     import torch
 
-    from autobench.pipeline.config import Framework
+    from autobench.pipeline.config import SLIDE_EMBEDDING_FRAMEWORKS, Framework
     from autobench.pipeline.orchestrator import (
         _isolated_torch_state,
         mark_completed,
@@ -151,7 +151,8 @@ def run_single_experiment(
             elif experiment.framework == Framework.DTFD:
                 from autobench.pipeline.dtfd import run_dtfd_experiment
                 summary = run_dtfd_experiment(experiment, benchmark_dir, device=str(device))
-            elif experiment.framework == Framework.TITAN:
+            elif experiment.framework in SLIDE_EMBEDDING_FRAMEWORKS:
+                # One frozen-slide-embedding runner serves every such arm.
                 from autobench.pipeline.titan import run_titan_experiment
                 summary = run_titan_experiment(experiment, benchmark_dir, device=str(device))
             elif experiment.framework == Framework.ABMIL:

@@ -56,6 +56,7 @@ def _read_slide_embedding_dim(h5_path: str) -> int:
 def validate_titan_features(
     task_csv: str,
     features_dir: str,
+    encoder_key: str = "titan",
 ) -> int:
     """Validate a slide feature exists for every slide in *task_csv*.
 
@@ -85,16 +86,17 @@ def validate_titan_features(
         preview = ", ".join(missing[:5])
         suffix = f" ... +{len(missing) - 5}" if len(missing) > 5 else ""
         raise FileNotFoundError(
-            f"Missing TITAN slide features for {len(missing)}/{len(slide_ids)} "
-            f"slides in {task_csv} (dir: {features_dir}): {preview}{suffix}. "
-            "Run TITAN slide-feature extraction before benchmarking this arm."
+            f"Missing {encoder_key} slide features for {len(missing)}/"
+            f"{len(slide_ids)} slides in {task_csv} (dir: {features_dir}): "
+            f"{preview}{suffix}. Run {encoder_key} slide-feature extraction "
+            "before benchmarking this arm."
         )
 
     if embed_dim is None:
         # task_df was empty -- nothing to validate against.
         raise FileNotFoundError(
             f"Task CSV {task_csv} has no slide_id rows; cannot detect the "
-            f"TITAN embedding dimension from {features_dir}."
+            f"{encoder_key} embedding dimension from {features_dir}."
         )
 
     return embed_dim
@@ -104,6 +106,7 @@ def prepare_titan_experiment(
     benchmark_dir: str,
     task_name: str,
     features_base_dir: str,
+    encoder_key: str = "titan",
 ) -> dict:
     """Validate TITAN features for one task and write a tiny manifest.
 
@@ -117,9 +120,9 @@ def prepare_titan_experiment(
     idempotent record of the detected dimension and validated slide count.
     """
     task_csv = os.path.join(benchmark_dir, "dataset_csv", f"{task_name}.csv")
-    features_dir = os.path.join(features_base_dir, "features_titan")
+    features_dir = os.path.join(features_base_dir, f"features_{encoder_key}")
 
-    embed_dim = validate_titan_features(task_csv, features_dir)
+    embed_dim = validate_titan_features(task_csv, features_dir, encoder_key)
 
     task_df = pd.read_csv(task_csv)
     manifest = {
@@ -129,7 +132,7 @@ def prepare_titan_experiment(
         "n_slides": len(task_df),
     }
 
-    manifest_dir = os.path.join(benchmark_dir, "titan", task_name)
+    manifest_dir = os.path.join(benchmark_dir, encoder_key, task_name)
     os.makedirs(manifest_dir, exist_ok=True)
     manifest_path = os.path.join(manifest_dir, "manifest.json")
     with open(manifest_path, "w") as f:
