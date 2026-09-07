@@ -125,6 +125,47 @@ The archive is reusable when its six-field declared identity matches and its
 public validation plus sealed evidence covers exactly folds `0,1,2,3,4`.
 Git commit, diff, and command provenance do not enter this decision.
 
+## 3b. Verify the incumbent reproduces (loop-start gate)
+
+Discovery imports the registered baseline as its graph root; it never
+re-measures it on its own. Before any agent session can open, the cell must
+therefore pass the baseline reproduction gate: the manifest's frozen
+discovery command (folds 0/1/2) runs once more under loop-parity code
+resolution (no worktree PYTHONPATH — `automil` resolves from the installed
+environment exactly as it does under the orchestrator daemon), and every
+fold's validation primary value must land within the predeclared epsilon of
+the registered baseline:
+
+```bash
+uv run python benchmarks/scripts/campaign_stage.py run-baseline-reproduction \
+  --cell-root "$CAMPAIGN_CELL_ROOT" --gpu 0
+```
+
+The tolerance lives in `reproduction_policy.json` next to this file and has
+no in-code default: derive it first by running the stage with `--measure` on
+a few registered cells (a measurement records the spread but never satisfies
+the session gate), then commit the epsilon. A failed verdict blocks
+`open-agent-session` and stays recorded; superseding it requires an explicit
+`--force`, which keeps the prior verdict in state history. Per-fold
+`val_predictions_sha256` agreement is recorded as diagnosis only — most arms
+are not bit-deterministic, so hash inequality is expected and never gates.
+
+`run-baseline` also records the executing commit as the baseline's execution
+identity, and the launcher preflight refuses to start a session when the
+launch HEAD differs from it (or, for baselines registered before identity
+recording existed, from the passing reproduction verdict's commit), or when
+`src/`, `benchmarks/src/`, or `benchmarks/scripts/` carry tracked
+modifications. Moving HEAD after baselines recorded their identity is
+recovered by re-running the reproduction gate at the new HEAD — the passing
+verdict is the anchor that authorizes the new commit (committing
+`reproduction_policy.json` itself moves HEAD, so this path is routine, not
+exceptional). Practically: the checkout is frozen while any campaign job is
+running — baselines and discovery alike, because discovery resolves
+`automil` from the live checkout and a mid-search `git pull` changes
+framework code under running attempts. Pull only between jobs; mid-campaign
+delivery is limited to files no running worker imports (spooled SLURM
+scripts, new standalone scripts), byte-identical to a commit.
+
 ## 4. Run discovery
 
 Start the scheduler for the selected cell from the repository root:
@@ -225,6 +266,122 @@ the agent alive through promotion: promotion has no proposals and uses its own
 wall-clock controller. Preserve the runtime's end timestamp and usage in a
 filled `agent_session_end.template.json`; it will be attested after the winner
 freezes.
+
+## 4b. Run discovery cells as SLURM jobs (the HPC option)
+
+Section 4 is the framework's default: an operator on a workstation drives
+one cell in an interactive session. On fir the campaign runs the same
+sequence unattended, one cell per SLURM job, from a shared tree in project
+space, with every team member submitting from their own account. Nothing
+here changes the protocol: the launcher is the operator of Section 4,
+scripted.
+
+**Shared tree.** `/project/6114359/shared/Pathology/autoMIL/work/autoMIL`
+(group `rrg-jma`, directories setgid `2770`, files `0660`), created once by
+`benchmarks/scripts/migrate_campaign_tree.sh`. Project space is
+inode-limited (500K files per project on fir), so the file-heavy,
+rebuildable pieces live in a group-traversable scratch directory named by
+the script's `--scratch` option: the Python environment (recorded in
+`benchmarks/.env` as `UV_PROJECT_ENVIRONMENT`), the per-attempt git
+worktrees (`.automil_worktrees` is a symlink), and the dataset stand-ins
+(`guard_roots/<cohort>`, the `AUTOBENCH_*_ROOT` values in `.env`). Rules while any discovery job is queued or
+running: no `git pull`, no edits under `src/`, `benchmarks/src/`,
+`benchmarks/scripts/`; the repository `CLAUDE.md` stays byte-identical to
+the protocol's pinned hash (every launch checks it; a test pins it); no
+`CLAUDE.md`, `CLAUDE.local.md` or `.claude/` may appear anywhere on the path
+from the runtime root up to `/` (the runtime reads memory from every
+ancestor). Exports to `version3` stay Leo-only (`sealed/` is owner-only by
+design).
+
+**Per-member setup, once.** `uv` and `claude 2.1.228` on `PATH`
+(`DISABLE_AUTOUPDATER=1`); `claude login` on a login node with your Team
+seat; no `~/.claude/CLAUDE.md`; an empty `~/.claude/plugins`; membership of
+`rrg-jma`. The submit script checks all of it before touching a cell.
+
+**Submit.** From any login node:
+
+```bash
+/project/6114359/shared/Pathology/autoMIL/work/autoMIL/benchmarks/scripts/slurm/submit_discovery_cell.sh
+```
+
+It classifies every roster cell (`campaign_scan.py`: pending / claimed /
+finishable / stranded / blocked / done), takes the first drivable one
+(finish-only recoveries first), fits the job to the cell
+(`campaign_shape.py`: predicted wall from the cell's baseline elapsed time,
+each packed attempt costing twice the baseline's per-fold time and never
+under 15 minutes, as measured on the rehearsal cells: the CLAM survival
+cell's candidates averaged 52 min against a 25 min per-fold time on
+2026-09-06, the TITAN cell's 16 min against 2 min on 2026-09-04; 30
+attempts packed 4 per GPU as the frozen cell config allows, 1, 2 or 4 GPUs,
+12 h or 24 h wall, 12 cores and 128 GB per GPU, a 4-GPU shape takes the
+whole node's memory; the cheapest fitting shape by default, `--prefer fast`
+for the shortest wall), submits it, and only then claims the cell with the
+new job id. Against the registered 78 cells (2026-09-06) cheap gives 29
+cells 1 GPU/12 h, 5 cells 1 GPU/24 h, 20 cells 2 GPU/24 h, 20 cells
+4 GPU/24 h (about 2,100 GPU-hours predicted, 3,350 allocated); fast puts 45
+cells in the 12 h tier for about 2,150 predicted. Four cells exceed every
+shape (HNSC grade Virchow2 CLAM; LUAD KRAS H-optimus-1 nnMIL, Virchow2 CLAM
+and Virchow2 nnMIL, each with a scaled five-fold time above 4.5 h) and are
+skipped until a longer wall is added to the shape table. Claims are once-only tombstones:
+a queued job holds its claim; a dead job's claim is replaced only after a
+successful cluster-wide `squeue` shows it gone. `--dry-run` prints the
+classification and every cell's shape without submitting; `--cell` picks a
+cell; `--max-gpus` caps the shape.
+
+**The job** (`submit_discovery_campaign.sh`) refuses to run a cell whose
+claim does not carry its own id, records the plan's remaining allocation
+from a throwaway `/status` (the submit script already refused above 85 % of
+the weekly window before claiming, so no claim is ever burned on a spent
+seat), runs the
+reproduction gate on its first GPU, brings the daemon up on all its GPUs,
+launches and binds the session in a job-private tmux server, sends the
+release line, watches until the orchestrator's own budget-cell census reads
+30 charged attempts with drained queues (the ledger's `attempts_charged` is
+written by freeze-discovery only), then scrapes the session's own exporter
+for token and cost counters (`operator/usage.json`, passed to
+`finish --usage-json`), captures `/usage` before and after
+(`operator/usage_before.txt`, `usage_after.txt`), ends the
+session with `/exit`, runs the finish ladder on the same GPUs, normalizes
+the cell's files to group read/write, and submits the next cell as the same
+user (`--no-chain` at submission stops after the one cell: rehearsals and
+member tests). Failures land in `logs/discovery_cells/FAILED.tsv`; a stranded
+cell is reported, never relaunched. (The CLAM survival rehearsal cell stranded
+this way on 2026-09-06 at 29 of 30 attempts: its 12 h lane had been shaped
+from the undilated per-fold time, and the job ended the session at the
+finish-reserve deadline with four candidates still running. Its root is kept
+under `logs/discovery_cells/runtime-rehearsal/stranded/`; the cell was
+re-materialized and re-run from a fresh baseline.)
+
+**Rehearsal sets.** A run set that must stay out of the final grid lives in
+its own cell-root directory beside `runtime/`, built from the same manifest
+and protocol (row indices and exporter ports unchanged) with its own committed
+roster, `<name>.roster.json` (cohorts, cells census, `cell_ids`). The
+committed set is `runtime-rehearsal` (two cells per MIL model on TCGA-LUAD with
+the H-optimus-1 encoder). Each materialized root is about 1,000 files, so only
+the set's cells are built:
+
+```bash
+uv run python benchmarks/scripts/campaign_manifest.py materialize \
+    --output-root benchmarks/campaigns/preprint_130/runtime-rehearsal \
+    --agent-protocol benchmarks/campaigns/preprint_130/agent_protocol.json \
+    --cells @benchmarks/campaigns/preprint_130/runtime-rehearsal.roster.json
+sbatch --account=def-jma-ab benchmarks/scripts/slurm/submit_rehearsal_baselines.sh runtime-rehearsal
+benchmarks/scripts/slurm/submit_discovery_cell.sh --runtime runtime-rehearsal --no-chain
+```
+
+The launchers take `--runtime <name>`; logs go to
+`logs/discovery_cells/<name>/`. The shape predictor scales a baseline's time
+back when its retry loaded folds from cache (the ledger total then covers
+only the fresh folds); a baseline whose retry cached every fold has no timing
+and is submitted with `--cell <id> --e5-hours <five-fold hours>`. Nothing from a rehearsal set is mirrored,
+frozen into the campaign selections, or certified.
+
+**The nudge.** If the runtime's active time has been flat for 30 minutes
+while the queue is drained and attempts remain, the job sends one fixed
+line (`DISC_NUDGE_LINE` in `discovery_lib.sh`), at most once an hour and
+three times per cell, and records it in the cell's
+`operator_events.jsonl`. An empty queue alone never triggers it: the agent
+diagnoses and plans between batches with nothing queued.
 
 ## 5. Run exact promotion
 
@@ -340,3 +497,35 @@ Operate all 130 roots with an external scheduler if desired, but invoke these
 same per-cell commands and preserve the one-GPU-per-training-process contract.
 Never infer campaign progress from directory counts alone; use the validated
 stage ledger and public `status` surface.
+
+## Storage mirror and job hygiene
+
+Registered baseline evidence is mirrored one-way from the runtime (scratch)
+into durable project storage by `benchmarks/scripts/campaign_export.py`
+(`--cell <cell_id>` after each registration, `--all-registered` as
+catch-up), rooted at `AUTOBENCH_EXPORT_ROOT` from `benchmarks/.env`. The
+mirror is write-only — nothing in the framework reads it back. A leaf
+without `EXPORT_OK` is a partial copy: rerun the exporter; the marker is
+written only after destination hashes verify against the cell ledger.
+Sealed held-out evidence mirrors to the owner-only `sealed/` tree, opened
+by nobody until `automil certify`. During SLURM generation overlap, a
+FAIL-file entry reading "native baseline is already running" is benign
+flock contention — the next generation re-runs that cell cleanly.
+
+When the campaign runs from the shared project-space tree, the checkout,
+the repository `CLAUDE.md`, and the memory path above the runtime root are
+frozen for every member for as long as any discovery job is queued or
+running; the rules and the per-member checklist are in Section 4b.
+
+The frozen input trees are protected by deep guard-root shims
+(`benchmarks/scripts/build_guard_root_shims.py`): each cohort's
+`guard_roots/<cohort>/benchmark` is a real directory that byte-copies the
+small write-prone subtrees (`dataset_csv/`, `splits/`, `titan/`, `nnmil/`),
+per-file-symlinks the heavy read-only `features/`, and turns the legacy
+output dirs into empty write sinks — so every campaign-reachable prepare
+write (including TITAN's unconditional per-run manifest rewrite) lands in
+the shim, never in the frozen source. Rebuild only while NO campaign job is
+running (`--i-know-idle`); an unknown top-level source entry fails the
+build closed until the write map is re-audited. After any rebuild, audit by
+stamping a marker file, running the three prepare entrypoints per cohort,
+and asserting `find <frozen source> -newer <marker>` returns nothing.

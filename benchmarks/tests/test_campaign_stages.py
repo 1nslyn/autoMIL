@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import os
 import shutil
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -23,6 +24,7 @@ from automil.cells.activity import (
 )
 from automil.cells.state import Cell, CellStatus, make_cell_id, read_cell, write_cell
 from autobench.campaign import (
+    ACTIVE_ROSTER,
     AGENT_PROTOCOL_FILE,
     CAMPAIGN_ID,
     CERTIFICATION_FOLDS,
@@ -41,6 +43,7 @@ from autobench.campaign_stages import (
     SELECTION_FREEZE_SCHEMA_VERSION,
     CampaignStageError,
     _baseline_sealed_sources,
+    _commit_state,
     _process_evidence,
     _source_fold_anchors,
     _winner_sealed_sources,
@@ -131,9 +134,15 @@ def _make_staged_cell(tmp_path, *, task_family: str = "binary"):
     adir = cell_root / "automil"
     adir.mkdir(parents=True)
     budget_cell_id = make_cell_id("dataset", "encoder", "model", "task")
+    # The top-level "dataset" (and its identity.dataset mirror, which
+    # _expected_baseline_attestation cross-checks against it) must be a real
+    # active-roster cohort: this is the field _roster_cells filters manifest
+    # rows on, and an off-roster (or placeholder) value would make
+    # _locked_manifest_roster see zero roster cells below.
+    roster_dataset = ACTIVE_ROSTER["cohorts"][0]
     cell_without_hash = {
         "cell_id": "dataset__arm__task",
-        "dataset": "dataset",
+        "dataset": roster_dataset,
         "task": "task",
         "task_family": task_family,
         "encoder": "encoder",
@@ -141,7 +150,7 @@ def _make_staged_cell(tmp_path, *, task_family: str = "binary"):
         "seed": 42,
         "model": "model",
         "identity": {
-            "dataset": "dataset",
+            "dataset": roster_dataset,
             "task": "task",
             "encoder": "encoder",
             "arm": "arm",
@@ -173,6 +182,10 @@ def _make_staged_cell(tmp_path, *, task_family: str = "binary"):
         {
             "cell_id": f"fixture-cell-{index:03d}",
             "cell_sha256": "a" * 64,
+            # Also on-roster, so this padding survives _roster_cells and the
+            # manifest's roster-filtered length still matches
+            # CAMPAIGN_CELL_COUNT (see the comment on roster_dataset above).
+            "dataset": roster_dataset,
         }
         for index in range(CAMPAIGN_CELL_COUNT - 1)
     ]
@@ -232,6 +245,7 @@ def staged_cell(tmp_path):
 def _baseline(
     cell_root: Path, *, leak=False, invalid_sealed=False,
     attest_for: Path | None = None, ordinal_val=False,
+    val_hashes: dict | None = None,
 ) -> Path:
     archive = cell_root / "baseline" / "archive"
     sealed = archive / "certify"
@@ -245,6 +259,11 @@ def _baseline(
         },
         "validation_folds": _folds(CERTIFICATION_FOLDS, 0.60, ordinal=ordinal_val),
     }
+    if val_hashes:
+        for fold_entry in result["validation_folds"]:
+            fold_entry["val_predictions_sha256"] = val_hashes.get(
+                fold_entry["fold_index"]
+            )
     if leak:
         result["held_out"] = {"test_auc": 0.99}
     (archive / "result.json").write_text(json.dumps(result))
@@ -277,6 +296,33 @@ def _baseline(
     return archive
 
 
+def _reproduced(cell_root: Path) -> None:
+    """Record a passing reproduction-gate verdict bound to the baseline.
+
+    The session gate requires it; execution itself is exercised by
+    test_baseline_reproduction.py, so fixtures write the ledger block
+    directly through the same commit path the stage uses.
+    """
+    state = load_stage_state(cell_root)
+    baseline = state["baseline"]
+    state["baseline_reproduction"] = {
+        "mode": "gate",
+        "verdict": "pass",
+        "epsilon": 0.005,
+        "policy_sha256": "e" * 64,
+        "commit": "f" * 40,
+        "pythonpath_injected": False,
+        "candidate_sha256": baseline["candidate_sha256"],
+        "cell_sha256": state["cell_sha256"],
+        "folds": [],
+        "exceeding_folds": [],
+        "archive": "baseline-reproduction/attempt-fixture",
+        "executed_at": state["updated_at"],
+    }
+    _commit_state(cell_root, state)
+
+
+
 def _open_budget_cell(adir: Path, budget_id: str, consumed: int) -> None:
     write_cell(
         Cell(
@@ -303,6 +349,9 @@ def _attempts(
     cell_root = adir.parent
     session_path = cell_root / "agent_session.json"
     if not session_path.exists():
+        state = load_stage_state(cell_root)
+        if state.get("baseline_reproduction") is None:
+            _reproduced(cell_root)
         _record_session_start(adir)
         open_agent_session(cell_root, {
             "session_id": "fixture-session",
@@ -481,6 +530,12 @@ def test_native_baseline_runs_at_frozen_commit_and_registers(
     observed: dict[str, object] = {}
 
     def fake_run(command, **kwargs):
+        if command[:2] == ["git", "rev-parse"]:
+            observed["head"] = True
+            return SimpleNamespace(returncode=0, stdout="c" * 40 + "\n", stderr="")
+        if command[:3] == ["git", "diff", "--quiet"]:
+            observed["clean_checked"] = command[5:]
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
         if command[:3] == ["git", "worktree", "add"]:
             worktree = Path(command[4])
             worktree.mkdir(parents=True)
@@ -667,6 +722,7 @@ def test_freeze_requires_baseline_and_exact_attempt_budget(staged_cell):
             ).isoformat(),
         })
     register_baseline(cell_root, _baseline(cell_root))
+    _reproduced(cell_root)
     _attempts(adir, cell["cell_id"])
     _open_budget_cell(
         adir, cell["budget_identity"]["cell_id"], DISCOVERY_ATTEMPTS - 1,
@@ -1730,6 +1786,7 @@ def test_agent_session_is_prebound_to_every_proposal_then_finalized(
 ):
     cell_root, adir, cell, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))  # B7: baseline precedes the session
+    _reproduced(cell_root)
     _record_session_start(adir)
     opened = open_agent_session(cell_root, {
         "session_id": "fixture-session",
@@ -1769,6 +1826,7 @@ def test_agent_session_is_prebound_to_every_proposal_then_finalized(
 def test_checked_in_session_templates_execute_the_controller_contract(staged_cell):
     cell_root, adir, cell, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))
+    _reproduced(cell_root)
     start = json.loads((CAMPAIGN_DIR / "agent_session.template.json").read_text())
     start.update({
         "session_id": "fixture-session",
@@ -1809,6 +1867,7 @@ def test_checked_in_session_templates_execute_the_controller_contract(staged_cel
 def test_agent_session_open_rejects_preexisting_graph_proposal(staged_cell):
     cell_root, adir, _, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))
+    _reproduced(cell_root)
     graph_path = adir / "graph.json"
     graph = json.loads(graph_path.read_text())
     graph["nodes"]["node_9999"] = {"type": "proposed", "status": "pending"}
@@ -1826,6 +1885,7 @@ def test_agent_session_open_rejects_preexisting_graph_proposal(staged_cell):
 def test_agent_session_open_rejects_preexisting_candidate_file(staged_cell):
     cell_root, adir, _, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))  # B7
+    _reproduced(cell_root)
     policy = adir / "variants/_policies/prebuilt.py"
     policy.parent.mkdir(parents=True)
     policy.write_text("# created before the bound session\n")
@@ -1842,6 +1902,7 @@ def test_agent_session_open_rejects_preexisting_candidate_file(staged_cell):
 def test_agent_session_id_is_reserved_across_cells_at_open(staged_cell):
     cell_root, _, _, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))  # B7
+    _reproduced(cell_root)
     sibling = cell_root.parent / "other-cell"
     sibling.mkdir()
     (sibling / "agent_session.json").write_text(json.dumps({
@@ -1860,6 +1921,7 @@ def test_agent_session_id_is_reserved_across_cells_at_open(staged_cell):
 def test_agent_session_open_rejects_nonobject_sibling_reservation(staged_cell):
     cell_root, _, _, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))  # B7
+    _reproduced(cell_root)
     sibling = cell_root.parent / "other-cell"
     sibling.mkdir()
     (sibling / "agent_session.json").write_text("[]")
@@ -1876,6 +1938,7 @@ def test_agent_session_open_rejects_nonobject_sibling_reservation(staged_cell):
 def test_agent_session_open_rejects_nonobject_nested_sibling_record(staged_cell):
     cell_root, _, _, _, _ = staged_cell
     register_baseline(cell_root, _baseline(cell_root))  # B7
+    _reproduced(cell_root)
     sibling = cell_root.parent / "other-cell"
     sibling.mkdir()
     (sibling / "agent_session.json").write_text(json.dumps({"session": [1]}))
@@ -1973,7 +2036,10 @@ def test_cell_certification_requires_global_campaign_freeze(staged_cell):
     freeze_discovery(cell_root)
     select_winner(cell_root)
 
-    with pytest.raises(CampaignStageError, match="global 130-cell selection freeze"):
+    with pytest.raises(
+        CampaignStageError,
+        match=f"campaign-wide {CAMPAIGN_CELL_COUNT}-cell selection freeze",
+    ):
         certify_winner(cell_root)
 
 
@@ -2457,3 +2523,27 @@ def test_existing_certification_rejects_rehashed_winner_identity(staged_cell):
 
     with pytest.raises(CampaignStageError, match="frozen validation winner"):
         certify_winner(cell_root)
+
+
+# --- group-shared tree permissions (umask-honoring atomic writes) ---
+
+def test_campaign_state_write_is_group_readable_under_umask_007(tmp_path):
+    """The preprint campaign runs as five Unix users sharing one tree
+    (umask 0o007, setgid dirs). campaign_state.json is written via
+    ``_atomic_write_json`` -> ``runtime_helpers.atomic_write_text``, which
+    must honor the caller's umask instead of mkstemp's private-by-default
+    0600 -- otherwise a state file written by one user is unreadable to
+    the other four.
+    """
+    cell_root = tmp_path / "cell"
+    cell_root.mkdir()
+    original_umask = os.umask(0o007)
+    try:
+        _commit_state(cell_root, {"phase": "fixture"})
+    finally:
+        os.umask(original_umask)
+
+    state_path = cell_root / campaign_stages.STATE_FILE
+    assert state_path.exists()
+    mode = state_path.stat().st_mode & 0o777
+    assert mode == 0o660
