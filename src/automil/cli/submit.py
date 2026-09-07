@@ -22,6 +22,23 @@ from automil.cli._helpers import (
 )
 
 
+def _git_lines(git_root: Path, *args: str) -> list[str]:
+    """Run ``git <args>`` and return stdout lines, refusing on any non-zero exit.
+
+    Reading an empty stdout after a failed git call as "no changed files"
+    would archive an EMPTY overlay and burn a charged attempt for nothing.
+    """
+    result = subprocess.run(
+        ["git", *args], cwd=git_root, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise click.ClickException(
+            f"git {' '.join(args)} failed (exit {result.returncode}): "
+            f"{result.stderr.strip()}"
+        )
+    return result.stdout.strip().splitlines()
+
+
 @main.command()
 @click.option("--node", required=True, help="Node ID (e.g., node_0042)")
 @click.option("--desc", required=True, help="Experiment description")
@@ -212,15 +229,10 @@ def submit(node: str, desc: str, files: tuple, priority: int, vram: float,
         else:
             editable = set()
 
-        # Get all changed files from git (paths relative to git root)
-        tracked = subprocess.run(
-            ["git", "diff", "--name-only"],
-            cwd=git_root, capture_output=True, text=True,
-        ).stdout.strip().splitlines()
-        untracked = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            cwd=git_root, capture_output=True, text=True,
-        ).stdout.strip().splitlines()
+        # Changed files from git (paths relative to git root); a git failure
+        # refuses the submit rather than archiving an empty overlay.
+        tracked = _git_lines(git_root, "diff", "--name-only")
+        untracked = _git_lines(git_root, "ls-files", "--others", "--exclude-standard")
         # Exclude automil, runtime-config dirs, and AGENTS.md from auto-detect.
         # AGENTS.md is framework-managed (rendered by `automil init`), not user code.
         # .claude/, .opencode/, .codex/ are runtime overlay dirs installed by init.
