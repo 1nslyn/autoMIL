@@ -40,3 +40,9 @@ outputs/
 # copy, so the clone stays local and is never vendored like lib/CLAM et al.
 # Weights live in the HF cache; load via from_pretrained("paige-ai/Prism2-survival").
 /benchmarks/lib/Prism2-survival/
+
+# public site build (scripts/site/publish.sh); only vercel.json and README are tracked
+site/record/
+site/static/
+site/index.html
+site/.vercel/

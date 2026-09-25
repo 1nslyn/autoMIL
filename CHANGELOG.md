@@ -8,6 +8,142 @@ autoMIL: F2-readiness framework refactor.
 
 ## Unreleased
 
+- **Protocol `preprint-v4`: the checkpoint is selected on the primary
+  validation metric.** Every arm restores and reports the epoch with the
+  highest validation AUC (classification, ordinal included) or the highest
+  in-fold validation C-index (survival), the same rule for the native
+  baseline and every candidate. The v3 loss rule sat at epochs 0-3 on every
+  rehearsal arm while the objective kept rising for 7-20 epochs, so each
+  arm reported a near-untrained model and the five rehearsal agents spent
+  their budgets moving the loss minimum later (every KRAS "winner" was such
+  a workaround). One primitive, `autobench.pipeline.selection.SelectionTracker`,
+  drives the abmil/dtfd/titan classification loops and the four survival
+  adapters; CLAM's and nnMIL's vendored callbacks implement the same
+  contract in place (strictly greater improves, a tie keeps the earlier
+  epoch, a non-finite value never selects and counts toward patience), and a
+  contract test drives identical trajectories through all three. The
+  validation loss is still computed for the `[epoch k]` line and the
+  stopping policies; it no longer votes. nnMIL defaults a missing `auroc` or
+  C-index to NaN (a finite 0.0 would have become the epoch-0 checkpoint),
+  and the survival adapters drop the vendored callback's on-disk
+  `best_<model>.pth` round trip for an in-memory deep copy. Replayed offline
+  over the 160 finished v3 rehearsal runs, the v4 rule moves the selected
+  epoch by a median of 7 to 12 epochs and raises every baseline's reported
+  validation metric by 0.04 to 0.10 (`benchmarks/scripts/replay_checkpoint_selection.py`).
+  Three further protocol changes ride the same version bump: the companion
+  balanced-accuracy guard is judged against `max(one-slide quantum,
+  se_multiplier x paired SE)` at the discovery gate and at the freeze (one
+  rule with the primary keep-bar; KRAS ABMIL had lost its rank-1 recipe by
+  0.002 against the bare quantum; a result's own `metadata.validation_folds`
+  is never merged onto the node, so both stages pair only on the fold
+  evidence the framework recomputed); the 30 attempts are spent in fixed
+  batches of 8/8/8/6 that `automil submit` enforces from `cap.phasing`
+  (opening batch on five axes, at most three consecutive attempts per axis
+  without a keep, two robustness neighbours in the final batch; `automil
+  propose` records `--axis`, `--predicted-delta` and `--role`, which submit
+  stamps into the spec at admission so no result can rewrite them; the
+  census is the specs on disk, queue read before archive, in the admission
+  order submit mints under its lock (`metadata.attempt_seq`, which the
+  freeze records and the exported history follows), an attempt is in flight until
+  a terminal record exists (the daemon's completion record or the running
+  spec `automil cancel` archived; an overlay may not carry a file named like
+  either), and a fully submitted cell takes no more);
+  and every policy file is smoke-run through the trainers' three call
+  orders (reading `param_groups` as nnMIL does, nnMIL's order also through
+  a `GradScaler`), the stopping seam exactly as the cell's arm drives it
+  (its metrics dict, its first validated epoch, its own call order between
+  two decisions for the task family, on DTFD after the tiers and their
+  schedulers exist) and
+  on a DTFD cell its wrap order (both tier optimizers, then
+  both `MultiStepLR` schedulers, before either trains), at submit
+  (`registry.policy_smoke`, `autobench.pipeline.policy_smoke --task-family
+  --arm`), so a policy that would
+  crash the trainer is refused for free; the overlay is staged per submit
+  process and moved into `archive/<node>/` under the submission lock after
+  the hold check runs again there, so a refused file never lingers into
+  the next overlay and a concurrent launch of the same id is never erased;
+  `submit --parent` cannot re-parent a proposal, and `propose` refuses a
+  non-finite predicted delta. The daemon writes archived specs atomically,
+  on restart finalizes a billed launch that never reached its running intent
+  (an attempt nothing else could finish), and refuses at launch a queued spec
+  whose VRAM request exceeds the largest GPU on the host (it would otherwise
+  sit in the queue forever, holding every later batch). The
+  materialization audit locks `cap.phasing` and `registry.policy_smoke`;
+  the promotion stage carries no `cap.phasing`. The vendored CLAM and nnMIL
+  stoppers derive `early_stop` from their counter instead of latching it,
+  so a stop a policy suppressed clears once the metric improves again, as
+  the shared tracker's does; the tracker accepts a `patience` of zero (a
+  one-epoch run, as the vendored stoppers already allowed) because a
+  `--hparams` override lands after the attempt is charged.
+- **The dashboard is the project site, and the agent's record is on it.**
+  `automil viz start` serves a static site that reads one record layout
+  (`record/index.json`, per-run `graph.json`, `timeline.json`,
+  `sessions.json`, `agent_links.json`, `nodes/<id>.json`,
+  `sessions/<id>/turns/<k>.json`) built from the project's own files; the
+  same layout is written to disk by the new `automil viz export --out DIR`
+  (`--single-file` inlines it into one HTML page), so the hosted site, a
+  local server and an exported copy are the same frontend. Views: the
+  lineage tree with the primary-value chart and a node drawer that states
+  the keep/discard verdict with the graph's own helpers, the discovery
+  timeline (agent actions, experiment runs, best value on one axis), the
+  transcript reader (every turn, tool call, result and subagent, linked to
+  the nodes it created), the nodes table, the notes, the runs page and a
+  home page. The look is a white page with black rules, a visible column grid on
+  the hero, Manrope headlines and JetBrains Mono labels, teal for data only; runs
+  of tool-only turns fold into one line in the transcript. The hosted site can
+  connect to a user's own server through an
+  SSH tunnel: the server answers CORS only for `viz.cors_origins`
+  (default automil.org) and loopback origins, on the record routes and the
+  event stream. The tree is drawn in three dimensions by default (a top-down
+  layout on the page's paper, the kept lineage in teal; a flat lineage tree is one
+  click away); the old dark glow style is gone.
+- **Session transcripts are stored by the framework.** `automil activity
+  ingest` copies the runtime's transcript and sidecar into
+  `automil/sessions/<session-id>/` on `SessionEnd`, and the hidden
+  `automil activity store-sessions [--root]` stores every journaled session
+  (the campaign launcher's exit trap calls it; `store_session_record.sh` is
+  removed). Open sessions are read from the runtime's own file and streamed
+  as they grow (`transcript_delta` frames on `/events`).
+- **Validation-only, one enforcement point.** `viz/record_graph.py`
+  projects every node and result through `firewall.is_held_out_metric_key`,
+  no loader has a path under `archive/<node>/certify/`, run logs are served
+  for terminal nodes only and re-redacted, and secrets in tool results are
+  masked. `tests/viz/test_firewall_forged.py` plants a `test_auc` everywhere
+  and checks every payload and every opened path.
+- `tests/viz/test_app_js_metrics_reader.py` (source-text assertions on the
+  old `app.js`) is replaced by behaviour tests on the served payloads.
+
+  Review round 9 (four Opus 5 reviewers, 2026-09-20): a submit refused or
+  killed before the queue write leaves nothing behind (the queue spec is
+  written atomically and the staged overlay is removed on every exit path),
+  so a torn queue file can no longer refuse every later submit of the cell;
+  `automil cell status` exits non-zero when the phasing census is
+  unreadable; an unplaceable spec's node records `cancel_reason:
+  unplaceable` (not the budget's `cap`) and no placeholder cell id; the
+  consecutive-axis refusal names the remedy the CLI accepts (`propose` with
+  a different `--axis`); an invalid `automil/config.yaml` is a refusal line,
+  not a traceback. The submit-time smoke hands the policy the arm's
+  undefined-metric values once (`-inf` on abmil and dtfd, `nan` elsewhere
+  and on every survival adapter) and names the metrics in the failure text.
+  The companion bar's multiplier is protocol (`PROTOCOL["se_multiplier"]`,
+  written into every cell's `scoring` block and audited): the freeze applies
+  the protocol's multiplier and the guard the hash-bound cell record carries,
+  refuses a graph that froze another, and fails a candidate closed when its
+  companion is non-finite on a fold. The brief and this entry now say the
+  scheduler seam and the two DTFD roles are exercised on a DTFD cell only;
+  the frozen agent protocol was rebuilt from the corrected brief with the
+  model name `Claude Opus 5 (1M context)`, and the manifest regenerated for
+  the new protocol field. The repo-root `CLAUDE.md` no longer carries the
+  maintainer's personal-session sections (the campaign runtime loads every
+  `CLAUDE.md` from the cell upward, so the experiment agent read them);
+  the frozen agent protocol was rebuilt on the cleaned file, the pinned
+  hash in `toolset.json` follows it, and every v4 root materialized
+  before this rebuild must be re-materialized. The grid baseline launcher
+  (`submit_baseline_campaign.sh`) asks for two H100s, 24 cores and 256 GB
+  and packs two workers per GPU instead of taking a whole node for one
+  worker per GPU: a baseline training is feature-I/O bound (about a tenth of
+  one GPU), so the old shape paid four GPUs for one GPU's work.
+
 - **Companion non-inferiority guard: a veto without a vote.** Single-metric
   selection stays exactly as it was — the argmax is taken over
   `scoring.formula` alone — but a project may now declare

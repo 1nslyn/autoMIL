@@ -473,6 +473,65 @@ def test_companion_guard_reaches_classification_cells_only(tmp_path):
     }
 
 
+def _materialized(tmp_path):
+    fake_repo = tmp_path / "repo"
+    _copy_campaign_sources(fake_repo)
+    manifest_path = fake_repo / "benchmarks/campaigns/preprint_130/manifest.json"
+    write_manifest(build_preprint_manifest(fake_repo), manifest_path)
+    output_root = fake_repo / "benchmarks/campaigns/preprint_130/runtime"
+    roots = materialize_discovery_cells(
+        manifest_path, output_root, fake_repo, agent_protocol=AGENT_PROTOCOL,
+    )
+    return fake_repo, manifest_path, roots
+
+
+def test_audit_rejects_edited_phasing_and_policy_smoke(tmp_path):
+    """The batches, the phasing rule and the smoke command are protocol: a
+    cell that widened its batches to one, retargeted its smoke to the other
+    task family, or dropped the smoke would run under a protocol the
+    manifest does not record."""
+    fake_repo, manifest_path, roots = _materialized(tmp_path)
+    audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+
+    def _edit(root, mutate):
+        config_path = root / "config.yaml"
+        original = config_path.read_text()
+        config = yaml.safe_load(original)
+        mutate(config)
+        config_path.write_text(yaml.safe_dump(config))
+        return lambda: config_path.write_text(original)
+
+    survival = next(
+        root for root in roots
+        if json.loads((root / "campaign_cell.json").read_text())["task_family"] == "survival"
+    )
+    smoke = yaml.safe_load((survival / "config.yaml").read_text())["registry"]["policy_smoke"]
+    framework = json.loads((survival / "campaign_cell.json").read_text())["framework"]
+    assert smoke["command"][-4:] == ["--task-family", "survival", "--arm", framework]
+
+    def widen(config):
+        config["cap"]["phasing"]["batches"] = [30]
+    restore = _edit(roots[0], widen)
+    with pytest.raises(CampaignManifestError, match="discovery phasing drift"):
+        audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+    restore()
+
+    def retarget(config):
+        config["registry"]["policy_smoke"]["command"][-3] = "classification"
+    restore = _edit(survival, retarget)
+    with pytest.raises(CampaignManifestError, match="policy smoke drift"):
+        audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+    restore()
+
+    def drop(config):
+        del config["registry"]["policy_smoke"]
+    restore = _edit(survival, drop)
+    with pytest.raises(CampaignManifestError, match="policy smoke drift"):
+        audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+    restore()
+    audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+
+
 def test_audit_rejects_a_widened_companion_guard(tmp_path):
     """A cell that loosened its own margin gates on a number the frozen
     validation counts do not justify."""
@@ -649,6 +708,33 @@ def test_audit_rejects_a_hand_edited_frozen_guard(tmp_path):
         audit_materialized_campaign(
             roots=roots, manifest_path=manifest_path, repo_root=fake_repo,
         )
+
+
+def test_audit_rejects_a_multiplier_the_protocol_does_not_record(tmp_path):
+    """`scoring.se_multiplier` sets the companion bar with the frozen margin
+    (max(quantum, k x paired SE)); a cell that raised it would run its guard
+    under a tolerance the manifest does not record."""
+    fake_repo, manifest_path, roots = _materialized(tmp_path)
+    config_path = roots[0] / "config.yaml"
+    original = config_path.read_text()
+    config = yaml.safe_load(original)
+    assert config["scoring"]["se_multiplier"] == PROTOCOL["se_multiplier"]
+    config["scoring"]["se_multiplier"] = 50.0
+    config_path.write_text(yaml.safe_dump(config))
+    with pytest.raises(CampaignManifestError, match="se_multiplier"):
+        audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+    config_path.write_text(original)
+    audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
+
+    cell = json.loads((roots[0] / "campaign_cell.json").read_text())
+    (roots[0] / "graph.json").write_text(json.dumps({
+        "schema_version": 3,
+        "meta": {"scoring": {"formula": config["scoring"]["formula"],
+                             "guard": cell["guard"], "se_multiplier": 50.0}},
+        "nodes": {},
+    }))
+    with pytest.raises(CampaignManifestError, match="se_multiplier"):
+        audit_materialized_campaign(roots=roots, manifest_path=manifest_path, repo_root=fake_repo)
 
 
 def test_audit_rejects_a_tampered_exporter_port(tmp_path):

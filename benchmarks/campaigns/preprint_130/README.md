@@ -14,6 +14,19 @@ protocol independently for every cell:
 - paired baseline-and-winner reveal of the already sealed five-fold held-out
   results.
 
+Protocol `preprint-v4` (2026-09-20) adds, from the LUAD rehearsal: every arm
+restores the epoch with the highest primary validation metric (ties keep
+the earlier epoch; the validation loss no longer votes); the companion
+balanced-accuracy guard is judged against `max(one slide, k x paired SE)`
+at both stages; the 30 attempts are spent in fixed batches of 8, 8, 8 and 6
+that `automil submit` enforces from `cap.phasing` (opening batch on five
+axes, at most three consecutive attempts per axis without a keep, two
+robustness neighbours in the final batch); and every policy file is
+smoke-run through the trainers' seams at submit (`registry.policy_smoke`)
+before an attempt can be charged for it. The offline replay of the v3
+rehearsal runs under the v4 rule (`replay_checkpoint_selection.py`) is
+recorded in the changelog entry.
+
 There is no final retraining. Crashes, partial runs, and launch failures
 consume discovery attempts — an attempt is billed exactly once, when its spec
 is archived. An incomplete promotion candidate is ineligible. The native
@@ -312,17 +325,20 @@ each packed attempt costing twice the baseline's per-fold time and never
 under 15 minutes, as measured on the rehearsal cells: the CLAM survival
 cell's candidates averaged 52 min against a 25 min per-fold time on
 2026-09-06, the TITAN cell's 16 min against 2 min on 2026-09-04; 30
-attempts packed 4 per GPU as the frozen cell config allows, 1, 2 or 4 GPUs,
-12 h or 24 h wall, 12 cores and 128 GB per GPU, a 4-GPU shape takes the
-whole node's memory; the cheapest fitting shape by default, `--prefer fast`
-for the shortest wall), submits it, and only then claims the cell with the
-new job id. Against the registered 78 cells (2026-09-06) cheap gives 29
-cells 1 GPU/12 h, 5 cells 1 GPU/24 h, 20 cells 2 GPU/24 h, 20 cells
-4 GPU/24 h (about 2,100 GPU-hours predicted, 3,350 allocated); fast puts 45
-cells in the 12 h tier for about 2,150 predicted. Four cells exceed every
-shape (HNSC grade Virchow2 CLAM; LUAD KRAS H-optimus-1 nnMIL, Virchow2 CLAM
-and Virchow2 nnMIL, each with a scaled five-fold time above 4.5 h) and are
-skipped until a longer wall is added to the shape table. Claims are once-only tombstones:
+attempts packed 8 per GPU, 1, 2 or 4 GPUs, 12 h or 24 h wall, 12 cores and
+128 GB per GPU, a 4-GPU shape takes the whole node's memory; the cheapest
+fitting shape by default, `--prefer fast` for the shortest wall), submits
+it, and only then claims the cell with the new job id. The packing width is
+the launcher's, not the frozen cell config's: `campaign_operate.py` starts
+every daemon with `AUTOMIL_MAX_CONCURRENT_PER_GPU` set to the predictor's
+cap, so the job runs as wide as it was sized. The cap was raised from 4 to
+8 on 2026-09-15 from the four LUAD KRAS rehearsal cells: packed 4 per GPU
+they used 18-21 % of their cores (nnMIL 54 %), 4-5 GB of RAM and 1-1.5 GB
+of VRAM per attempt, and each attempt ran only 1.1-1.2x its serial time.
+Against the registered 78 cells (2026-09-15) cheap gives 33 cells
+1 GPU/12 h, 21 cells 1 GPU/24 h, 20 cells 2 GPU/24 h, 4 cells 4 GPU/24 h
+(about 1,300 GPU-hours predicted, 2,250 allocated), and every cell fits a
+shape. Claims are once-only tombstones:
 a queued job holds its claim; a dead job's claim is replaced only after a
 successful cluster-wide `squeue` shows it gone. `--dry-run` prints the
 classification and every cell's shape without submitting; `--cell` picks a
@@ -356,9 +372,12 @@ re-materialized and re-run from a fresh baseline.)
 its own cell-root directory beside `runtime/`, built from the same manifest
 and protocol (row indices and exporter ports unchanged) with its own committed
 roster, `<name>.roster.json` (cohorts, cells census, `cell_ids`). The
-committed set is `runtime-rehearsal` (two cells per MIL model on TCGA-LUAD with
-the H-optimus-1 encoder). Each materialized root is about 1,000 files, so only
-the set's cells are built:
+committed set is `runtime-rehearsal`: round 2 under protocol v4 holds the
+four TCGA-LUAD overall-survival cells (one per MIL model, H-optimus-1) plus
+the KRAS ABMIL cell as the check of the new selection rule; round 1 (v3)
+ran the four KRAS cells and its roots are parked under
+`logs/discovery_cells/rehearsal-archive/`. Each materialized root is about
+1,000 files, so only the set's cells are built:
 
 ```bash
 uv run python benchmarks/scripts/campaign_manifest.py materialize \
@@ -375,6 +394,26 @@ back when its retry loaded folds from cache (the ledger total then covers
 only the fresh folds); a baseline whose retry cached every fold has no timing
 and is submitted with `--cell <id> --e5-hours <five-fold hours>`. Nothing from a rehearsal set is mirrored,
 frozen into the campaign selections, or certified.
+
+**Session record.** The runtime's own transcript of the cell's session,
+`~/.claude/projects/<cwd>/<session-id>.jsonl` (every user, assistant and
+tool message) with its sidecar directory (subagent transcripts, fetched
+tool results), is copied from the submitter's home into
+`<cell root>/automil/sessions/<session-id>/` (`transcript.jsonl`,
+`subagents/`, `record.json`). The framework's `SessionEnd` hook stores it as
+the session ends, and the job's exit runs
+`automil activity store-sessions --root <cell-root>` for every session the
+activity journal saw (including one that failed before binding; idempotent;
+run it by hand for a cell whose job predates it). Records made before this
+layout sit at `<cell root>/operator/session/<session-id>.jsonl` and move with
+`mkdir -p automil/sessions/<id> && mv operator/session/<id>.jsonl automil/sessions/<id>/transcript.jsonl && mv operator/session/<id>/* automil/sessions/<id>/`.
+`automil viz start` in the cell root shows the session beside the tree. The
+home copy is pruned by the runtime after its cleanup period, so the cell root
+is the record, beside
+`automil/.activity.jsonl` (session open, bind and end), `automil/graph.json`,
+`automil/results.tsv`, `automil/learnings.md`, `automil/plan.md`,
+`automil/orchestrator/orchestrator.log`, `operator/usage_before.txt`,
+`operator/usage_after.txt` and `operator/usage.json`.
 
 **The nudge.** If the runtime's active time has been flat for 30 minutes
 while the queue is drained and attempts remain, the job sends one fixed

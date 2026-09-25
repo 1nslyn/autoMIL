@@ -38,7 +38,7 @@ from autobench.pipeline.config import (
 #: value is being frozen before certification.
 SCHEMA_VERSION = 7
 CAMPAIGN_ID = "automil-preprint-130-v6"
-PROTOCOL_VERSION = "preprint-v3"
+PROTOCOL_VERSION = "preprint-v4"
 ANALYSIS_PLAN_PATH = "benchmarks/campaigns/preprint_130/analysis_plan.json"
 #: Per-dataset+task companion-guard margins, derived from the frozen validation
 #: splits by derive_guard_margins.py and checked in so the number in the paper
@@ -255,11 +255,34 @@ EXPECTED_IDENTITY_LOCKED_HPARAMS = (
     "mDim", "numLayer_Res",           # dtfd width + residual depth
     "hidden_dim",                     # nnmil model width
 )
+# How many paired standard errors the keep margin and the companion bar
+# clear (max(floor, SE_MULTIPLIER x paired SE)). Written into every cell's
+# scoring block, frozen into the gate's graph at the first proposal, and
+# checked again at freeze: the companion bar is part of the protocol.
+SE_MULTIPLIER = 1.0
+# The discovery budget is spent in fixed, non-overlapping batches; the
+# framework enforces the structure at submit (src/automil/cells/phasing.py).
+DISCOVERY_PHASING = {
+    "batches": [8, 8, 8, 6],
+    "opening_axes_min": 5,
+    "max_consecutive_per_axis": 3,
+    "reserve_neighbours_min": 2,
+}
+assert sum(DISCOVERY_PHASING["batches"]) == DISCOVERY_ATTEMPTS
+
 PROTOCOL = {
     "protocol_version": PROTOCOL_VERSION,
     "seed": 42,
     "split_folds": 5,
     "discovery_attempts": DISCOVERY_ATTEMPTS,
+    "discovery_phasing": DISCOVERY_PHASING,
+    "se_multiplier": SE_MULTIPLIER,
+    # v4: every arm restores the epoch with the highest primary validation
+    # metric (ties keep the earlier epoch); the validation loss no longer votes.
+    "checkpoint_selection": {
+        "rule": "argmax-primary-validation-metric",
+        "ties": "earliest-epoch",
+    },
     "discovery_agent_active_budget": DISCOVERY_AGENT_ACTIVE_BUDGET,
     "agent_time_accounting": AGENT_TIME_ACCOUNTING,
     "promotion_candidates": PROMOTION_CANDIDATES,
@@ -1010,6 +1033,19 @@ def _task_block(cell: Mapping[str, Any], dataset_raw: Mapping[str, Any]) -> dict
     }
 
 
+def _policy_smoke_for_cell(
+    registry: Mapping[str, Any] | None, task_family: str, framework: str,
+) -> dict | None:
+    """The cohort template's ``registry.policy_smoke`` with the cell's task
+    family and arm appended, so the harness drives the stopping seam exactly
+    as the cell's trainer does; ``None`` when the template declares none."""
+    smoke = (registry or {}).get("policy_smoke")
+    if not isinstance(smoke, dict) or not isinstance(smoke.get("command"), list):
+        return None
+    family = "survival" if task_family == "survival" else "classification"
+    return {**smoke, "command": [*smoke["command"], "--task-family", family, "--arm", framework]}
+
+
 def materialize_discovery_cells(
     manifest_path: Path,
     output_root: Path,
@@ -1147,6 +1183,7 @@ def materialize_discovery_cells(
         # The framework-side selector (CR-1b recompute + per-fold projection):
         # campaign-owned, template-independent, audited below.
         config.setdefault("scoring", {})["formula"] = primary
+        config["scoring"]["se_multiplier"] = SE_MULTIPLIER
         # The companion guard rides the same rail: campaign-owned, frozen in
         # the cell, audited below. Selection stays single-metric — the guard
         # can only reject a child, never promote one, so nothing about the
@@ -1208,6 +1245,13 @@ def materialize_discovery_cells(
         ]
         config["cap"]["mode"] = "agent_active"
         config["cap"]["eval_budget"] = PROTOCOL["discovery_attempts"]
+        config["cap"]["phasing"] = copy.deepcopy(PROTOCOL["discovery_phasing"])
+        # The policy smoke judges the stopping seam by the metrics the cell's
+        # trainers pass, so the harness learns the task family here (the
+        # template is per cohort; a cohort carries both families).
+        smoke = _policy_smoke_for_cell(config.get("registry"), cell["task_family"], cell["framework"])
+        if smoke is not None:
+            config["registry"]["policy_smoke"] = smoke
         config["activity"] = {"exporter_port": exporter_port}
         config["training"] = {"fold_count": len(STAGE_FOLDS["discovery"])}
         config.setdefault("orchestrator", {})["default_timeout_min"] = (
@@ -1276,7 +1320,7 @@ def materialize_discovery_cells(
                 json.dumps(cell, indent=2, sort_keys=True) + "\n"
             )
             (staging_adir / ".gitignore").write_text(
-                "graph.json\nresults.tsv\nresult.json\norchestrator/\ncells/\n"
+                "graph.json\nresults.tsv\nresult.json\norchestrator/\ncells/\nsessions/\n"
                 ".activity.jsonl\n.activity.samples.json\n.activity.lock\n"
                 ".automil_active\n.automil_worktrees/\n*.log\n*.pid\n"
             )
@@ -1394,6 +1438,20 @@ def audit_materialized_campaign(
             raise CampaignManifestError(f"{cell_id}: activity exporter port drift")
         if (config.get("cap") or {}).get("eval_budget") != DISCOVERY_ATTEMPTS:
             raise CampaignManifestError(f"{cell_id}: discovery attempt cap drift")
+        if (config.get("cap") or {}).get("phasing") != PROTOCOL["discovery_phasing"]:
+            raise CampaignManifestError(f"{cell_id}: discovery phasing drift")
+        try:
+            _template = yaml.safe_load(
+                (repo_root / cell["policy_template"]).read_text()
+            ) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            raise CampaignManifestError(
+                f"{cell_id}: cannot read policy template: {exc}"
+            ) from exc
+        if (config.get("registry") or {}).get("policy_smoke") != _policy_smoke_for_cell(
+            _template.get("registry"), cell["task_family"], cell["framework"],
+        ):
+            raise CampaignManifestError(f"{cell_id}: policy smoke drift")
         if (config.get("cap") or {}).get(
             "budget"
         ) != DISCOVERY_AGENT_ACTIVE_BUDGET:
@@ -1424,6 +1482,15 @@ def audit_materialized_campaign(
             raise CampaignManifestError(
                 f"{cell_id}: selection-formula drift (expected "
                 f"{_expected_formula})"
+            )
+        # k sets the companion bar with the frozen margin (max(quantum,
+        # k x paired SE)) and the keep margin; a raised k would run the
+        # guard under a tolerance the protocol does not record.
+        if (config.get("scoring") or {}).get("se_multiplier") != SE_MULTIPLIER:
+            raise CampaignManifestError(
+                f"{cell_id}: scoring.se_multiplier drift (config declares "
+                f"{(config.get('scoring') or {}).get('se_multiplier')!r}, the "
+                f"protocol records {SE_MULTIPLIER})"
             )
         # Exact-match, like the formula: a materialized cell whose guard was
         # edited (widened, retargeted, deleted) would gate on a margin the
@@ -1464,6 +1531,13 @@ def audit_materialized_campaign(
                     f"{cell_id}: graph.json froze scoring.guard "
                     f"{_frozen_scoring.get('guard')!r}; the manifest records "
                     f"{cell.get('guard')!r}"
+                )
+            from automil.graph import _se_multiplier
+            frozen_k = _se_multiplier({"scoring": _frozen_scoring})
+            if frozen_k != SE_MULTIPLIER:
+                raise CampaignManifestError(
+                    f"{cell_id}: graph.json froze scoring.se_multiplier "
+                    f"{frozen_k!r}; the protocol records {SE_MULTIPLIER}"
                 )
         policy = load_candidate_policy(adir)
         expected_options, expected_values = _override_surface(cell)
