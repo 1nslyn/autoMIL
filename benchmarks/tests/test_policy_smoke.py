@@ -603,3 +603,38 @@ class TestHarnessCoverage:
             assert dtfd == []                               # no scheduler exists on this arm
         assert not any(line.startswith("scheduler:main") for line in lines)
         assert lines.count(f"stop:{stop_keys}") == policy_smoke.STEPS_PER_ORDER
+
+
+def test_every_manifest_arm_is_known_to_the_smoke_runner():
+    """An arm the smoke runner does not know silently closes a cell's whole
+    train-only channel.
+
+    ``materialize_discovery_cells`` appends ``--arm <cell framework>`` to every
+    cell's ``registry.policy_smoke`` command, and ``automil submit`` runs that
+    command before it charges an attempt. An arm missing from ``ARMS`` makes
+    the runner exit 2 (usage), so EVERY policy variant for that cell is refused
+    -- not one attempt lost, but the entire source-level surface the protocol
+    leaves open, for all 30 attempts. It is invisible until an agent tries to
+    submit a policy, which is deep into a metered session.
+
+    Observed live on 2026-09-28: the appended PRISM2-survival cell reached its
+    agent with ``--arm prism2_survival`` unregistered here.
+    """
+    import json
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    manifest = json.loads(
+        (repo_root / "benchmarks/campaigns/preprint_130/manifest.json").read_text()
+    )
+    arms = {cell["framework"] for cell in manifest["cells"]}
+    assert arms <= set(policy_smoke.ARMS), (
+        f"manifest arms not registered in policy_smoke.ARMS: "
+        f"{sorted(arms - set(policy_smoke.ARMS))}"
+    )
+    # ARM_ORDER decides the stopping-seam call order; a missing entry silently
+    # falls back to CALL_ORDERS[0] instead of failing, so assert it explicitly.
+    assert arms <= set(policy_smoke.ARM_ORDER), (
+        f"manifest arms missing a declared stopping-seam order: "
+        f"{sorted(arms - set(policy_smoke.ARM_ORDER))}"
+    )
