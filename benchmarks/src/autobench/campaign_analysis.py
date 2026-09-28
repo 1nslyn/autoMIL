@@ -797,13 +797,29 @@ def build_publication_report(
             "tile_ranking_response": _ranking_summary(blocks),
             "agent_resources": _resource_summary(cells),
             "search_process": _search_process_summary(cells),
-            "titan_by_task_family": {
-                family: _summary(
-                    cell["primary_lift"] for cell in cells
+            # One entry per slide-regime ARM, never one pooled "slide" entry.
+            # The analysis plan declares titan_lift and prism2_lift as
+            # separate estimands precisely because the slide arms are
+            # declared on different cohort sets, so pooling them would
+            # average a 5-cohort arm with a 1-cohort one under a single name.
+            # A family the arm was never declared on is ABSENT, not a zero
+            # row: _summary fails closed on an empty estimand, and a slide
+            # arm declared on one cohort genuinely has nothing to say about
+            # the other families. Read a missing key as "not declared here".
+            "slide_lift_by_arm_and_task_family": {
+                framework: {
+                    family: _summary(lifts)
+                    for family in HELD_OUT_SCHEMA_BY_FAMILY
+                    if (lifts := [
+                        cell["primary_lift"] for cell in cells
+                        if cell["framework"] == framework
+                        and cell["task_family"] == family
+                    ])
+                }
+                for framework in sorted({
+                    cell["framework"] for cell in cells
                     if cell["regime"] == "slide"
-                    and cell["task_family"] == family
-                )
-                for family in HELD_OUT_SCHEMA_BY_FAMILY
+                })
             },
         },
         "source_certified_at": index.get("certified_at"),

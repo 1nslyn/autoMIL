@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from autobench.campaign import ACTIVE_CELL_COUNT, MANIFEST_CELL_COUNT
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -74,7 +76,7 @@ def fabricated_cell(tmp_path):
 def test_mapping_is_collision_free_over_the_frozen_manifest(tmp_path):
     cells = ce._manifest_cells(REPO_ROOT)
     leaves = {ce.leaf_dir(tmp_path, cell["cell_id"]) for cell in cells}
-    assert len(leaves) == len(cells) == 130
+    assert len(leaves) == len(cells) == MANIFEST_CELL_COUNT
 
 
 def test_mapping_shape_is_cohort_framework_task_encoder(tmp_path):
@@ -94,7 +96,7 @@ def test_malformed_cell_ids_are_refused(tmp_path, bad):
 
 def test_roster_census_matches_the_committed_declaration():
     cells = ce.roster_cell_ids(REPO_ROOT)
-    assert len(cells) == 78
+    assert len(cells) == ACTIVE_CELL_COUNT == 79
     assert {cell.split("__")[0] for cell in cells} == {
         "tcga_luad", "tcga_hnsc", "cptac_pdac",
     }

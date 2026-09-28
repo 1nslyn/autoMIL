@@ -65,6 +65,11 @@ proceeds with the rule inert — so nothing upstream catches it. The zero-GPU
 | abmil | ⬜ | ⬜ |
 | dtfd | ⬜ | ⬜ |
 | titan | ⬜ | ⬜ |
+| prism2_survival | — | ⬜ |
+
+`prism2_survival` has no classification column: the arm is declared on
+TCGA-HNSC overall survival alone (`campaign.PRISM2_CELLS`), so a
+classification cell for it does not exist and "—" is a fact, not a gap.
 
 ### Gate 2 — launch prerequisites (owner: Leo)
 
@@ -78,29 +83,38 @@ proceeds with the rule inert — so nothing upstream catches it. The zero-GPU
 
 ## Rolling totals
 
-`130` is the only acceptable final number in every row — the analysis plan
-fails closed on an incomplete campaign.
+`131` is the only acceptable final number in every row — the analysis plan
+fails closed on an incomplete campaign. It was 130 until 2026-09-28, when the
+PRISM2-survival cell `tcga_hnsc__os__prism2_survival__prism2_survival` was
+APPENDED as manifest row 130 (`campaign.PRISM2_CELLS`). Appending, never
+inserting, is what kept every pre-existing row index — and so every cell's
+activity exporter port — unchanged.
 
 | Stage | Done | Target |
 |---|--:|--:|
-| Materialized | 0 | 130 |
-| Baseline archived | 0 | 130 |
-| Discovery frozen | 0 | 130 |
-| Promotion done | 0 | 130 |
-| Winner selected | 0 | 130 |
-| Certified | 0 | 130 |
+| Materialized | 0 | 131 |
+| Baseline archived | 0 | 131 |
+| Discovery frozen | 0 | 131 |
+| Promotion done | 0 | 131 |
+| Winner selected | 0 | 131 |
+| Certified | 0 | 131 |
 
 ## By owner
 
-26 cells each. Counts come from the Sheet — filter by `Owner` and count `Stage`.
+26 cells each, except TCGA-HNSC, which carries the appended PRISM2-survival
+cell as well. Counts come from the Sheet — filter by `Owner` and count `Stage`.
 
 | Owner | Dataset | Done | Running | Blocked | Not started |
 |---|---|--:|--:|--:|--:|
 | Leo | tcga_luad | 0 | 0 | 0 | 26 |
 | Yeonwoo | tcga_lgg | 0 | 0 | 0 | 26 |
-| Ryan | tcga_hnsc | 0 | 0 | 0 | 26 |
+| Ryan | tcga_hnsc | 0 | 0 | 0 | 27 |
 | Keishi | cptac_gbm | 0 | 0 | 0 | 26 |
 | Terry | cptac_pdac | 0 | 0 | 0 | 26 |
+
+NOTE: this table still lists all five manifest cohorts. The operating census
+is `active_roster.json` (tcga_luad, tcga_hnsc, cptac_pdac = 79 cells);
+tcga_lgg and cptac_gbm rows are frozen manifest rows that the roster excludes.
 
 ## Weekly snapshot
 

@@ -80,6 +80,40 @@ TILE_ARMS = (
     ("abmil", "abmil_models"),
     ("dtfd", "dtfd_models"),
 )
+#: The tile+TITAN grid: len(DATASETS) x 2 tasks x (4 tile arms x 3 encoders
+#: + TITAN) = 130 rows, in that nested order. Named because the manifest is
+#: no longer exactly this — PRISM2_CELLS appends to it — and every census
+#: below derives from the two together rather than restating a literal.
+BASE_GRID_CELL_COUNT = len(DATASETS) * 2 * (len(TILE_ARMS) * len(ENCODERS) + 1)
+#: The second slide-encoder arm. TITAN runs on every (dataset, task) pair of
+#: the grid above; PRISM2-survival is a survival-TUNED slide encoder
+#: (``paige-ai/Prism2-survival``, extracted offline from Virchow2 class tokens
+#: by benchmarks/scripts/extract_prism2_survival.py), so it is declared only
+#: where it is both extracted and on-label: TCGA-HNSC overall survival.
+#:
+#: These rows are APPENDED AFTER the whole 130-row grid, never interleaved
+#: into it. That is load-bearing: a cell's activity exporter port is
+#: ACTIVITY_METRICS_PORT + its manifest row index, and already-registering
+#: cells have that port baked into their locked ``.claude/settings.json``.
+#: Appending leaves every pre-existing row index — and so every pre-existing
+#: port — untouched. Adding a row anywhere else would renumber the tail.
+PRISM2_CELLS = (("tcga_hnsc", "os"),)
+#: PRISM2-survival is a survival checkpoint; the loop below assumes it and
+#: the census derivations depend on it.
+if any(task != "os" for _, task in PRISM2_CELLS):
+    raise AssertionError("PRISM2_CELLS must name survival cells only")
+if any(dataset not in DATASETS for dataset, _ in PRISM2_CELLS):
+    raise AssertionError("PRISM2_CELLS names a dataset outside DATASETS")
+PRISM2_FRAMEWORK = "prism2_survival"
+MANIFEST_CELL_COUNT = BASE_GRID_CELL_COUNT + len(PRISM2_CELLS)
+#: Per-dataset manifest census: 26 grid rows plus whatever PRISM2 rows that
+#: dataset earned. Deliberately no longer a flat 26 for every dataset — the
+#: arm set is not uniform across cohorts and the validator must say so.
+PER_DATASET_CENSUS = {
+    dataset: 2 * (len(TILE_ARMS) * len(ENCODERS) + 1)
+    + sum(1 for prism2_dataset, _ in PRISM2_CELLS if prism2_dataset == dataset)
+    for dataset in DATASETS
+}
 STAGE_FOLDS = {
     "discovery": (0, 1, 2),
     "promotion": (3, 4),
@@ -117,9 +151,11 @@ VALIDATION_SCHEMA_BY_FAMILY = {
 }
 #: 39 binary (kras, idh1, tp53) + 13 nominal multiclass (immune_class,
 #: deliberately non-ordinal per its dataset YAML) + 13 ordinal (grade,
-#: ``ordinal: true``) + 65 survival (os) = 130.
+#: ``ordinal: true``) + 65 survival (os) = the 130-cell grid; the appended
+#: PRISM2 rows are survival by construction and land in that family.
 TASK_FAMILY_CENSUS = {
-    "binary": 39, "multiclass": 13, "ordinal": 13, "survival": 65,
+    "binary": 39, "multiclass": 13, "ordinal": 13,
+    "survival": 65 + len(PRISM2_CELLS),
 }
 
 
@@ -473,9 +509,10 @@ def load_active_roster(repo_root: Path | None = None) -> dict[str, Any]:
     Fails closed on any shape or cross-reference violation: ``cohorts`` must
     be a non-empty list of unique strings that are all members of
     ``DATASETS``, and ``cells`` must be the exact count that roster implies
-    (26 cells per dataset, the same per-dataset census the manifest itself
-    enforces). A malformed or missing roster must stop every consumer cold
-    rather than silently fall back to the full manifest.
+    (``PER_DATASET_CENSUS`` summed over the named cohorts, the same
+    per-dataset census the manifest itself enforces — 26 grid rows plus any
+    PRISM2 row that cohort earned). A malformed or missing roster must stop
+    every consumer cold rather than silently fall back to the full manifest.
     """
     if repo_root is None:
         repo_root = Path(__file__).resolve().parents[3]
@@ -503,15 +540,15 @@ def load_active_roster(repo_root: Path | None = None) -> dict[str, Any]:
             f"active roster names cohort(s) outside DATASETS: {unknown}"
         )
     cells = raw.get("cells")
-    expected_cells = 26 * len(cohorts)
+    expected_cells = sum(PER_DATASET_CENSUS[cohort] for cohort in cohorts)
     if (
         isinstance(cells, bool)
         or not isinstance(cells, int)
         or cells != expected_cells
     ):
         raise CampaignManifestError(
-            f"active roster cells must equal 26 * len(cohorts) "
-            f"({expected_cells}), got {cells!r}"
+            f"active roster cells must equal the per-dataset census summed "
+            f"over its cohorts ({expected_cells}), got {cells!r}"
         )
     return {"cohorts": tuple(cohorts), "cells": cells}
 
@@ -744,7 +781,13 @@ def _frozen_guard(
 
 
 def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
-    """Build the exact 130-cell manifest from the five pinned dataset YAMLs."""
+    """Build the frozen manifest from the five pinned dataset YAMLs.
+
+    Two passes, and the order between them is part of the contract: the
+    130-row tile+TITAN grid first, then the appended ``PRISM2_CELLS`` rows.
+    Manifest row index is a cell's activity exporter port, so the grid's rows
+    must keep the positions they have always had.
+    """
     repo_root = repo_root.resolve()
     guard_margins_path = repo_root / GUARD_MARGINS_PATH
     try:
@@ -757,6 +800,7 @@ def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
     cells: list[dict[str, Any]] = []
     sources: dict[str, str] = {}
     policy_sources: dict[str, str] = {}
+    locks_by_dataset: dict[str, tuple[str, str, str, str]] = {}
     for dataset in DATASETS:
         config_path = _dataset_config_path(repo_root, dataset)
         policy_path = _policy_template_path(repo_root, dataset)
@@ -793,6 +837,11 @@ def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
         policy_rel = policy_path.relative_to(repo_root).as_posix()
         policy_hash = file_sha256(policy_path)
         policy_sources[policy_rel] = policy_hash
+        # Held for the appended PRISM2 pass below, which must reuse the very
+        # same source locks rather than re-hashing and risking a split read.
+        locks_by_dataset[dataset] = (
+            config_rel, config_hash, policy_rel, policy_hash,
+        )
         task_pairs = (
             (classification[0], "classification", None,
              classification_task_family(tasks[classification[0]] or {})),
@@ -829,6 +878,29 @@ def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
                 policy_template_sha256=policy_hash,
                 guard=guard,
             ))
+    if len(cells) != BASE_GRID_CELL_COUNT:
+        raise CampaignManifestError(
+            f"tile+TITAN grid built {len(cells)} rows, expected "
+            f"{BASE_GRID_CELL_COUNT}"
+        )
+    # --- appended slide-encoder rows -------------------------------------
+    # PRISM2-survival trains only a head on a frozen slide embedding, exactly
+    # like TITAN, so it needs no model roster in the dataset YAML: the arm IS
+    # the encoder. survival_loss follows the cohort's pinned objective, which
+    # the grid pass already verified is ['nllsurv'].
+    for dataset, task in PRISM2_CELLS:
+        config_rel, config_hash, policy_rel, policy_hash = locks_by_dataset[dataset]
+        cells.append(_cell_record(
+            dataset=dataset, task=task, task_type="survival",
+            task_family="survival",
+            encoder=PRISM2_FRAMEWORK, framework=PRISM2_FRAMEWORK,
+            model=PRISM2_FRAMEWORK,
+            survival_loss="nllsurv", dataset_config=config_rel,
+            dataset_config_sha256=config_hash,
+            policy_template=policy_rel,
+            policy_template_sha256=policy_hash,
+            guard=None,
+        ))
     analysis_plan_path = repo_root / ANALYSIS_PLAN_PATH
     try:
         analysis_plan = json.loads(analysis_plan_path.read_text())
@@ -894,8 +966,11 @@ def validate_manifest(manifest: Mapping[str, Any]) -> None:
     ):
         raise CampaignManifestError("campaign analysis-plan lock is invalid")
     cells = manifest.get("cells")
-    if not isinstance(cells, list) or len(cells) != 130:
-        raise CampaignManifestError(f"campaign must contain exactly 130 cells, got {len(cells or [])}")
+    if not isinstance(cells, list) or len(cells) != MANIFEST_CELL_COUNT:
+        raise CampaignManifestError(
+            f"campaign must contain exactly {MANIFEST_CELL_COUNT} cells, "
+            f"got {len(cells or [])}"
+        )
     ids: set[str] = set()
     budgets: set[str] = set()
     dataset_sources = manifest.get("dataset_sources")
@@ -974,9 +1049,13 @@ def validate_manifest(manifest: Mapping[str, Any]) -> None:
         }
         if cell.get("commands") != expected_commands:
             raise CampaignManifestError(f"command drift for {cell_id}")
-    if per_dataset != {dataset: 26 for dataset in DATASETS}:
+    if per_dataset != PER_DATASET_CENSUS:
         raise CampaignManifestError(f"per-dataset census mismatch: {per_dataset}")
-    if per_task_type != {"classification": 65, "survival": 65}:
+    expected_task_type = {
+        "classification": BASE_GRID_CELL_COUNT // 2,
+        "survival": BASE_GRID_CELL_COUNT // 2 + len(PRISM2_CELLS),
+    }
+    if per_task_type != expected_task_type:
         raise CampaignManifestError(f"task-axis census mismatch: {per_task_type}")
     if per_task_family != TASK_FAMILY_CENSUS:
         raise CampaignManifestError(
@@ -1589,11 +1668,15 @@ def audit_materialized_campaign(
                 )
         regimes.setdefault((cell["framework"], cell["task_type"]), cell_id)
 
+    # Derived from the arm DECLARATIONS above, not from the manifest rows the
+    # loop just walked — an expectation read off the same data it is checking
+    # would pass no matter which arms went missing. The grid arms owe both
+    # task types; an appended arm owes only the task types it was declared on.
     expected_regimes = {
         (framework, task_type)
-        for framework in ("clam", "nnmil", "abmil", "dtfd", "titan")
+        for framework in (*(arm for arm, _ in TILE_ARMS), "titan")
         for task_type in ("classification", "survival")
-    }
+    } | {(PRISM2_FRAMEWORK, "survival") for _ in PRISM2_CELLS}
     if set(regimes) != expected_regimes:
         raise CampaignManifestError(
             f"arm/task canary coverage mismatch: {sorted(set(regimes))}"

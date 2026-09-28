@@ -22,7 +22,11 @@ from autobench.campaign import (
     CAMPAIGN_ID,
     DATASETS,
     DISCOVERY_AGENT_ACTIVE_BUDGET,
+    BASE_GRID_CELL_COUNT,
     DISCOVERY_ATTEMPTS,
+    MANIFEST_CELL_COUNT,
+    PER_DATASET_CENSUS,
+    PRISM2_CELLS,
     PROTOCOL,
     PROTOCOL_VERSION,
     CampaignManifestError,
@@ -73,18 +77,22 @@ def test_checked_in_manifest_is_exactly_reproducible(manifest):
     assert manifest == build_preprint_manifest(REPO_ROOT)
 
 
-def test_manifest_has_130_unique_budget_and_run_identities(manifest):
+def test_manifest_has_one_unique_budget_and_run_identity_per_cell(manifest):
     cells = manifest["cells"]
-    assert len(cells) == 130
-    assert len({cell["cell_id"] for cell in cells}) == 130
-    assert len({cell["budget_identity"]["cell_id"] for cell in cells}) == 130
+    assert len(cells) == MANIFEST_CELL_COUNT
+    assert len({cell["cell_id"] for cell in cells}) == MANIFEST_CELL_COUNT
+    assert len({
+        cell["budget_identity"]["cell_id"] for cell in cells
+    }) == MANIFEST_CELL_COUNT
     identities = [cell["identity"] for cell in cells]
     assert all(set(identity) == {
         "dataset", "task", "encoder", "arm", "seed", "protocol_version",
     } for identity in identities)
     assert all(identity["protocol_version"] == PROTOCOL_VERSION
                for identity in identities)
-    assert len({tuple(identity.values()) for identity in identities}) == 130
+    assert len({
+        tuple(identity.values()) for identity in identities
+    }) == MANIFEST_CELL_COUNT
 
 
 def test_manifest_locks_the_predeclared_analysis_plan(manifest):
@@ -96,17 +104,25 @@ def test_manifest_locks_the_predeclared_analysis_plan(manifest):
     payload = json.loads(plan.read_text())
     assert payload["status"] == "frozen-before-held-out-certification"
     assert payload["inference"]["confirmatory_p_values"] is False
-    assert payload["missingness"]["expected_cells"] == 130
+    assert payload["missingness"]["expected_cells"] == MANIFEST_CELL_COUNT
 
 
 def test_manifest_census_matches_the_frozen_paper_roster(manifest):
     cells = manifest["cells"]
     assert {dataset: sum(c["dataset"] == dataset for c in cells)
-            for dataset in DATASETS} == {dataset: 26 for dataset in DATASETS}
+            for dataset in DATASETS} == PER_DATASET_CENSUS
+    # The grid is half classification, half survival; every appended arm so
+    # far is survival, so only that side moves.
     assert sum(c["task_type"] == "classification" for c in cells) == 65
-    assert sum(c["task_type"] == "survival" for c in cells) == 65
+    assert sum(c["task_type"] == "survival" for c in cells) == 65 + len(PRISM2_CELLS)
     assert sum(c["regime"] == "tile" for c in cells) == 120
-    assert sum(c["regime"] == "slide" for c in cells) == 10
+    assert sum(c["regime"] == "slide" for c in cells) == 10 + len(PRISM2_CELLS)
+    # The appended rows are exactly the manifest's tail, in declaration order.
+    assert [c["cell_id"] for c in cells[BASE_GRID_CELL_COUNT:]] == [
+        f"{dataset}__{task}__prism2_survival__prism2_survival"
+        f"__s{PROTOCOL['seed']}__{PROTOCOL_VERSION}"
+        for dataset, task in PRISM2_CELLS
+    ]
 
 
 def test_every_command_and_budget_identity_reconstructs_from_the_cell(manifest):
@@ -351,6 +367,15 @@ def test_materializer_creates_roster_count_independent_discovery_states(tmp_path
             (dataset_index + 1) * cells_per_dataset,
         )
     ]
+    # An appended arm's port continues past the last GRID row rather than
+    # falling inside its own cohort's block. That is the whole point of
+    # appending: every grid port stays exactly where it has always been, and
+    # a cohort's ports are contiguous only within the grid.
+    expected_ports += [
+        9464 + BASE_GRID_CELL_COUNT + offset
+        for offset, (dataset, _) in enumerate(PRISM2_CELLS)
+        if dataset in ACTIVE_ROSTER["cohorts"]
+    ]
     assert ports == expected_ports
 
 
@@ -466,10 +491,14 @@ def test_companion_guard_reaches_classification_cells_only(tmp_path):
             # The guard never displaces the selection signal.
             assert scoring["formula"] == "val_auc"
         seen[cell["task_type"]] += 1
-    # Every roster dataset contributes 13 classification + 13 survival cells.
+    # Every roster dataset contributes 13 classification + 13 survival grid
+    # cells, plus any appended arm declared on it (survival only so far).
+    roster_cohorts = ACTIVE_ROSTER["cohorts"]
     assert seen == {
-        "classification": ACTIVE_CELL_COUNT // 2,
-        "survival": ACTIVE_CELL_COUNT // 2,
+        "classification": 13 * len(roster_cohorts),
+        "survival": 13 * len(roster_cohorts) + sum(
+            1 for dataset, _ in PRISM2_CELLS if dataset in roster_cohorts
+        ),
     }
 
 
@@ -577,7 +606,7 @@ def test_the_canary_still_exercises_every_cell_when_a_margin_is_underived(tmp_pa
     write_manifest(build_preprint_manifest(fake_repo), manifest_path)
 
     summary = run_materialization_canary(manifest_path, repo_root=fake_repo)
-    assert summary["cells"] == 130
+    assert summary["cells"] == MANIFEST_CELL_COUNT
     # ...and the underived cells carry no guard rather than a fabricated one.
     by_id = {c["cell_id"]: c for c in load_manifest(manifest_path)["cells"]}
     assert any(c["guard"] is None and c["task_family"] != "survival"
@@ -839,8 +868,11 @@ def test_full_campaign_canary_covers_every_arm_task_regime_without_gpu(tmp_path)
     write_manifest(build_preprint_manifest(fake_repo), manifest_path)
 
     report = run_materialization_canary(manifest_path, repo_root=fake_repo)
-    assert report["cells"] == 130
-    assert len(report["regimes"]) == 10
+    assert report["cells"] == MANIFEST_CELL_COUNT
+    # 5 arms x 2 task types, plus one (arm, task type) per appended arm.
+    assert len(report["regimes"]) == 10 + len({
+        ("prism2_survival", "survival") for _ in PRISM2_CELLS
+    })
     assert report["gpu_processes_started"] == 0
     assert not list(manifest_path.parent.glob(".canary-*"))
 
@@ -848,8 +880,9 @@ def test_full_campaign_canary_covers_every_arm_task_regime_without_gpu(tmp_path)
 def test_committed_manifest_and_roster_match_the_real_repo():
     """The exact artifacts the roster-census contract rests on: the checked-in
     manifest is byte-identical to its own committed lock, and the committed
-    roster loads to the declared 3-cohort/78-cell census — against the REAL
-    repo, not a synthetic fixture."""
+    roster loads to the declared 3-cohort census (78 grid cells plus the
+    appended PRISM2 cell) — against the REAL repo, not a synthetic
+    fixture."""
     lock_path = MANIFEST.with_suffix(MANIFEST.suffix + ".sha256")
     expected_hash = lock_path.read_text().split()[0]
     assert file_sha256(MANIFEST) == expected_hash
@@ -857,8 +890,11 @@ def test_committed_manifest_and_roster_match_the_real_repo():
     roster = load_active_roster(REPO_ROOT)
     assert roster == {
         "cohorts": ("tcga_luad", "tcga_hnsc", "cptac_pdac"),
-        "cells": 78,
+        "cells": 79,
     }
+    assert roster["cells"] == sum(
+        PER_DATASET_CENSUS[cohort] for cohort in roster["cohorts"]
+    )
 
 
 def _write_roster(fake_repo: Path, roster: dict) -> Path:
@@ -873,7 +909,7 @@ def _write_roster(fake_repo: Path, roster: dict) -> Path:
     [
         # A cohort outside DATASETS.
         ({"cohorts": ["not_a_real_dataset"], "cells": 26}, "outside DATASETS"),
-        # cells is not 26 * len(cohorts).
+        # cells disagrees with the per-dataset census of its cohorts.
         ({"cohorts": ["tcga_luad"], "cells": 25}, "cells must equal"),
         # Empty cohorts.
         ({"cohorts": [], "cells": 0}, "non-empty list of unique"),

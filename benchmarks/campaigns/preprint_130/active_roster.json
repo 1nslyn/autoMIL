@@ -1,6 +1,10 @@
 {
-  "cohorts": ["tcga_luad", "tcga_hnsc", "cptac_pdac"],
-  "cells": 78,
+  "cohorts": [
+    "tcga_luad",
+    "tcga_hnsc",
+    "cptac_pdac"
+  ],
+  "cells": 79,
   "declared": "2026-08-23",
-  "note": "Roster reduced from the frozen 5-cohort/130-cell manifest by Leo's decision of 2026-08-23 (tcga_lgg and cptac_gbm dropped), running under the automil-preprint-130-v6 manifest. The manifest stays a byte-identical 130-cell superset permanently: exporter ports are manifest-row-indexed and manifest_sha256 is pinned into every cell's state at materialization and re-checked at freeze/certification, so it cannot shrink to match this roster. This file is therefore the permanent census authority the framework and launcher validate every campaign-wide count and set-equality against."
+  "note": "Roster reduced from the frozen 5-cohort/130-cell grid by Leo's decision of 2026-08-23 (tcga_lgg and cptac_gbm dropped), running under the automil-preprint-130-v6 manifest. The manifest's 130 GRID rows are byte-frozen in place permanently: exporter ports are manifest-row-indexed and manifest_sha256 is pinned into every cell's state at materialization and re-checked at freeze/certification, so the grid can neither shrink to match this roster nor be renumbered. New arms may only be APPENDED after row 129, which leaves every existing row index and port untouched; the PRISM2-survival cell tcga_hnsc__os__prism2_survival__prism2_survival is row 130, added 2026-09-28 (campaign.PRISM2_CELLS). This file is therefore the permanent census authority the framework and launcher validate every campaign-wide count and set-equality against: 78 grid cells (26 x 3 cohorts) + 1 appended PRISM2 cell = 79."
 }

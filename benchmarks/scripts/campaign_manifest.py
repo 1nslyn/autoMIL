@@ -90,7 +90,10 @@ def main(argv: list[str] | None = None) -> None:
         rebuilt = build_preprint_manifest(repo_root)
         if manifest != rebuilt:
             raise SystemExit("manifest differs from the current canonical roster")
-        print(f"verified 130 cells ({file_sha256(manifest_path)})")
+        print(
+            f"verified {len(manifest['cells'])} cells "
+            f"({file_sha256(manifest_path)})"
+        )
     elif args.action == "materialize":
         if not args.agent_protocol:
             parser.error("materialize requires --agent-protocol")

@@ -1,7 +1,7 @@
 {
   "analysis_plan": {
     "path": "benchmarks/campaigns/preprint_130/analysis_plan.json",
-    "sha256": "be8d982d4d7b48df9827bdfe4928038cef26d0680635fd17b1dc2c9b7fba1405"
+    "sha256": "1123e4d244d66186f821ccc3d04a79d2710b6da86aff42daf383dcf15a6f4277"
   },
   "campaign_id": "automil-preprint-130-v6",
   "cells": [
@@ -7015,6 +7015,46 @@
         "task": "os"
       },
       "model": "titan",
+      "policy_template": "benchmarks/experiments/tcga_hnsc/automil/config.yaml",
+      "policy_template_sha256": "f048b1459676f52199c0d95a5cb0002e6f21e6238c9a9b06cbf7b9b00d3522bf",
+      "regime": "slide",
+      "seed": 42,
+      "strategy": "standard",
+      "survival_loss": "nllsurv",
+      "task": "os",
+      "task_family": "survival",
+      "task_type": "survival"
+    },
+    {
+      "budget_identity": {
+        "cell_id": "7c43f5f899a63ed1",
+        "dataset": "tcga_hnsc",
+        "encoder": "prism2_survival",
+        "mil_model": "prism2 survival",
+        "task": "os"
+      },
+      "cell_id": "tcga_hnsc__os__prism2_survival__prism2_survival__s42__preprint-v4",
+      "cell_sha256": "7494d28684f0070732dd916a8be02d24b0ae54b6975d6a27c27cb90cb798f0ed",
+      "commands": {
+        "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder prism2_survival --model prism2_survival --framework prism2_survival --strategy standard --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
+        "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder prism2_survival --model prism2_survival --framework prism2_survival --strategy standard --seed 42 --n_folds 5 --folds 0,1,2 --survival_loss nllsurv --no_wandb",
+        "promotion": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder prism2_survival --model prism2_survival --framework prism2_survival --strategy standard --seed 42 --n_folds 5 --folds 3,4 --survival_loss nllsurv --no_wandb"
+      },
+      "dataset": "tcga_hnsc",
+      "dataset_config": "benchmarks/datasets/tcga/tcga_hnsc.yaml",
+      "dataset_config_sha256": "b10b911581ab334e5986f6178389b1213c73033bc7c69c2ba07e418db9b5a037",
+      "encoder": "prism2_survival",
+      "framework": "prism2_survival",
+      "guard": null,
+      "identity": {
+        "arm": "prism2_survival",
+        "dataset": "tcga_hnsc",
+        "encoder": "prism2_survival",
+        "protocol_version": "preprint-v4",
+        "seed": 42,
+        "task": "os"
+      },
+      "model": "prism2_survival",
       "policy_template": "benchmarks/experiments/tcga_hnsc/automil/config.yaml",
       "policy_template_sha256": "f048b1459676f52199c0d95a5cb0002e6f21e6238c9a9b06cbf7b9b00d3522bf",
       "regime": "slide",

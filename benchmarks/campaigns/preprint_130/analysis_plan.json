@@ -34,13 +34,17 @@
       "scale_rule": "magnitude summaries are always per task family (each family has exactly one reporting metric and metrics are not interchangeable); only sign counts may be pooled across families",
       "unit": "one predeclared cell identified only by dataset, task, encoder, arm, seed, and protocol_version"
     },
+    "prism2_lift": {
+      "contrast": "frozen PRISM2-survival-lineage winner minus native PRISM2-survival baseline",
+      "restriction": "reported separately; never ranked against tile-feature arms. Declared on one cohort only (TCGA-HNSC overall survival), the single (dataset, task) pair where the survival-tuned Prism2-survival checkpoint is both extracted and on-label, so this estimand carries no cross-cohort claim."
+    },
     "search_process": {
+      "candidate_class_scope": "failure-inclusive census of the 30 launched and charged attempts; submit-time refusals are not launched attempts and remain framework validation evidence rather than campaign outcomes",
       "candidate_classes": [
         "config-only",
         "train-only-source",
         "inadmissible"
       ],
-      "candidate_class_scope": "failure-inclusive census of the 30 launched and charged attempts; submit-time refusals are not launched attempts and remain framework validation evidence rather than campaign outcomes",
       "discovery_fields": [
         "all 30 charged attempts including failures",
         "terminal status, reason, budget-killed fact, and deterministically derived outcome class",
@@ -93,7 +97,7 @@
     },
     "titan_lift": {
       "contrast": "frozen TITAN-lineage winner minus native TITAN baseline",
-      "restriction": "reported separately; never ranked against tile-feature arms"
+      "restriction": "reported separately; never ranked against tile-feature arms (a frozen slide embedding trains only a head, so it does not answer the tile-arm ranking question); never ranked against the other slide arm either, since the two slide arms are declared on different cohort sets"
     }
   },
   "inference": {
@@ -104,8 +108,16 @@
     "single_seed_limitation": true,
     "warning": "shared patients, cohorts, encoders, tasks, and one seed prohibit treating 130 cells or five folds as independent samples"
   },
+  "limitations": {
+    "split_seed_heterogeneity": {
+      "measured_effect": "Validation fold spread collapsed (range 0.160 -> 0.067) while held-out test did not move (0.640 +/- 0.006 across all 8 swept splits against a validation swing of 0.610-0.674; Spearman of mean validation against mean test = +0.000). The paired per-fold standard error fell 0.029 -> 0.013, so on this block the keep bar is the 0.015 accept-margin floor rather than the standard error, making a child easier to keep than on a seed-42 block.",
+      "provenance": "benchmarks/scripts/sweep_split_seeds.py under a gate declared before the sweep (min-over-folds validation c-index >= 0.62); seed 49 passed on the 8th try, so the split was selected on an outcome. The split file hashes are pinned in benchmarks/datasets/tcga/tcga_hnsc.yaml, which the manifest hashes into every tcga_hnsc cell's dataset_config_sha256.",
+      "scope": "All 14 on-roster tcga_hnsc overall-survival cells (13 grid + 1 appended PRISM2). Cross-cohort survival comparisons involving this block must carry this note; within-block arm comparisons are unaffected because every arm reads the same splits.",
+      "statement": "Split assignment is seed 42 for every cohort and task EXCEPT tcga_hnsc overall survival, whose five standard splits were regenerated from seed 49 on 2026-09-26 and kept."
+    }
+  },
   "missingness": {
-    "expected_cells": 130,
+    "expected_cells": 131,
     "expected_discovery_attempts_per_cell": 30,
     "expected_folds_per_baseline_and_winner": 5,
     "imputation": "none",

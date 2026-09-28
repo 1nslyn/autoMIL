@@ -410,6 +410,7 @@ def _certified_campaign(runtime_root: Path) -> dict[str, Path]:
         "abmil": 0.52,
         "dtfd": 0.53,
         "titan": 0.515,
+        "prism2_survival": 0.525,
     }
     framework_lift = {
         "clam": 0.08,
@@ -417,6 +418,7 @@ def _certified_campaign(runtime_root: Path) -> dict[str, Path]:
         "abmil": 0.01,
         "dtfd": -0.01,
         "titan": 0.02,
+        "prism2_survival": 0.03,
     }
     freeze_entries = []
     for cell in roster_cells:
@@ -685,9 +687,11 @@ def test_report_contains_complete_lift_and_cross_arm_ranking_estimands(tmp_path)
     # Roster is tcga_luad (binary kras), tcga_hnsc (ordinal grade), and
     # cptac_pdac (multiclass immune_class) — every roster dataset also
     # carries "os" (survival). 3 roster datasets x 2 tasks x 3 encoders = 18
-    # tile ranking blocks (9 classification + 9 survival); the titan (slide
-    # regime) census is 1 cell per (dataset, task), so 1 for each of the
-    # single-dataset families and 3 for survival (all three datasets).
+    # tile ranking blocks (9 classification + 9 survival). The slide-regime
+    # census is per ARM, never pooled: titan is 1 cell per (dataset, task) so
+    # 1 for each single-dataset family and 3 for survival, while
+    # prism2_survival is declared on tcga_hnsc/os alone and so is 1 survival
+    # cell and absent from every classification family.
     assert report["cell_count"] == ACTIVE_CELL_COUNT
     assert len(report["cells"]) == ACTIVE_CELL_COUNT
     assert len(report["tile_ranking_blocks"]) == 18
@@ -697,10 +701,19 @@ def test_report_contains_complete_lift_and_cross_arm_ranking_estimands(tmp_path)
     assert report["summaries"]["tile_ranking_response"]["survival"][
         "blocks"
     ] == 9
-    assert report["summaries"]["titan_by_task_family"]["binary"]["n"] == 1
-    assert report["summaries"]["titan_by_task_family"]["multiclass"]["n"] == 1
-    assert report["summaries"]["titan_by_task_family"]["ordinal"]["n"] == 1
-    assert report["summaries"]["titan_by_task_family"]["survival"]["n"] == 3
+    slide_lift = report["summaries"]["slide_lift_by_arm_and_task_family"]
+    assert set(slide_lift) == {"titan", "prism2_survival"}
+    assert slide_lift["titan"]["binary"]["n"] == 1
+    assert slide_lift["titan"]["multiclass"]["n"] == 1
+    assert slide_lift["titan"]["ordinal"]["n"] == 1
+    assert slide_lift["titan"]["survival"]["n"] == 3
+    # The second slide arm is one survival cell and must not leak into any
+    # other family, nor into titan's counts above. Families it was never
+    # declared on are absent rather than zero-filled.
+    assert slide_lift["prism2_survival"] == {
+        "survival": slide_lift["prism2_survival"]["survival"],
+    }
+    assert slide_lift["prism2_survival"]["survival"]["n"] == 1
     assert "all_cells" not in report["summaries"]
     assert set(report["summaries"]["agentic_lift"]["by_task_family"]) == {
         "binary", "multiclass", "ordinal", "survival",
