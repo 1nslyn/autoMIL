@@ -73,6 +73,7 @@ from autobench.campaign import (
     load_manifest,
     validate_agent_protocol,
 )
+from autobench.campaign_gpu import CampaignGpuError, require_declared_gpu
 
 STATE_SCHEMA_VERSION = 3
 STATE_FILE = "campaign_state.json"
@@ -695,24 +696,6 @@ def register_baseline(cell_root: Path, baseline_archive: Path) -> dict[str, Any]
         return _register_baseline_unlocked(cell_root, baseline_archive)
 
 
-def attest_and_register_baseline(
-    cell_root: Path, baseline_archive: Path,
-) -> dict[str, Any]:
-    """Attest a locally converted archive and register it under one lock.
-
-    Historical results may be reusable even when they predate the campaign's
-    portable attestation format.  Conversion code must first reconstruct the
-    current validation-only/public and sealed-fold artifact contract; this
-    entry point then binds those exact bytes to the current six-field cell
-    identity before importing them.  It deliberately does not relax any of
-    :func:`register_baseline`'s validation.
-    """
-    with _stage_lock(cell_root):
-        state = load_stage_state(cell_root)
-        _write_baseline_attestation(cell_root, state, baseline_archive)
-        return _register_baseline_unlocked(cell_root, baseline_archive)
-
-
 def _verify_guard_counts_against_baseline(
     cell_root: Path, baseline_archive: Path,
 ) -> None:
@@ -965,6 +948,10 @@ def _execute_frozen_command(
     tokens = shlex.split(str(command_string))
     if len(tokens) < 2 or tokens[1] != "benchmarks/scripts/run_experiment.py":
         raise CampaignStageError("manifest command has an invalid entrypoint")
+    try:
+        require_declared_gpu(repo_root, cell_root=cell_root, gpu_ids=[gpu_id])
+    except CampaignGpuError as exc:
+        raise CampaignStageError(f"cannot execute {node_id}: {exc}") from exc
     commit = _head_commit(repo_root)
     worktree_parent = Path(group_mkdtemp(dir=str(cell_root), prefix=worktree_prefix))
     worktree = worktree_parent / "repo"

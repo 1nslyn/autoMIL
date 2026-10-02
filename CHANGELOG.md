@@ -8,6 +8,54 @@ autoMIL: F2-readiness framework refactor.
 
 ## Unreleased
 
+- **A workstation without SLURM runs a rehearsal set end to end.** Leo
+  decided on 2026-10-01 that aihub (three RTX 6000 Ada, no scheduler) runs
+  the full trial and official cells run on fir only. An RTX re-run of the
+  H100 baselines differed by up to 0.043 per fold, beyond the 0.025 gate, so
+  `reproduction_policy.json` now declares the GPU type per runtime set: full
+  H100 for `runtime` and `runtime-rehearsal`, RTX 6000 Ada for the new
+  `runtime-aihub` (the four KRAS H-optimus-1 cells plus the KRAS TITAN cell,
+  on baselines trained there). `require_declared_gpu` reads the set from the
+  cell root's parent directory and refuses an undeclared set before it lists
+  any GPU. The per-cell job takes its allocation from SLURM or from the new
+  driver `benchmarks/scripts/run_discovery_chain.sh`, which runs one cell
+  after another under a lock per set, checks the weekly usage window before
+  each cell, sets each cell's wall itself and stops at the first failure.
+  The SLURM path is unchanged except that the reproduction gate runs on the
+  first GPU of the job's list, which on fir is GPU 0.
+
+- **The campaign agent runs Opus 5.5 at max effort on Claude Code 2.1.286.**
+  Leo chose Opus 5.5 before the official loop started; only rehearsals had
+  run. `agent_protocol.json` is re-frozen on `claude-opus-5-5[1m]` / 2.1.286
+  (sha `248af3f9…`); the manifest and every baseline are unchanged, and every
+  materialized root must be re-materialized. 2.1.286 ignores telemetry
+  variables in a project's `.claude/settings.json` (a project's settings can
+  only turn telemetry off), so the active-time exporter never started. The
+  settings now carry only the session hooks: the campaign launcher exports
+  the telemetry variables for the cell's exporter port, and `automil init`
+  prints them for users who start Claude themselves. The driver's wake
+  keystroke, typed-line submission,
+  busy-spinner match and `/usage` parser were re-verified on 2.1.286.
+
+- **The launch waits up to 10 minutes for `claude --version`.** The round-2
+  CLAM cell passed its reproduction gate and was then refused because the
+  version probe timed out after 30 s: a fresh compute node reads the ~300 MB
+  claude binary cold from shared `/home`. The limit now only catches a hung
+  binary; a version that differs from the locked runtime still refuses the
+  launch.
+
+- **Every campaign run trains on the declared GPU type.** The round-2 KRAS
+  chain stopped at the reproduction gate because the ABMIL baseline trained
+  on an H100 3g.40gb MIG slice and the gate re-ran it on a full H100 (fold 1
+  moved +0.045). At one commit, the same GPU type reproduced every baseline
+  bit for bit, and the two types disagreed on every fold, by up to 0.045
+  (ABMIL), 0.033 (CLAM) and 0.018 (DTFD-MIL). `reproduction_policy.json` now
+  declares `gpu` (NVIDIA H100 80GB HBM3, no MIG). One check,
+  `autobench.campaign_gpu.require_declared_gpu`, refuses any other GPU before
+  a baseline, a gate re-run, or a discovery or promotion orchestrator starts.
+  A completed run's `result.json` records the device it trained on. The rehearsal
+  baseline and reproduction measurement launchers request a full H100.
+
 - **Protocol `preprint-v4`: the checkpoint is selected on the primary
   validation metric.** Every arm restores and reports the epoch with the
   highest validation AUC (classification, ordinal included) or the highest

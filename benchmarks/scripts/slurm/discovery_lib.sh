@@ -1,7 +1,8 @@
 #!/bin/bash
 # Shared library for the preprint discovery campaign launchers
 # (submit_discovery_cell.sh = member entry point / chain step,
-#  submit_discovery_campaign.sh = the per-cell SLURM job).
+#  submit_discovery_campaign.sh = the per-cell job, under SLURM or under
+#  run_discovery_chain.sh = the chain driver of a workstation without SLURM).
 #
 # One definition point for: campaign paths, the shared-tree environment
 # (umask, uv/git/tmux isolation), the pinned-runtime and memory-surface
@@ -86,8 +87,8 @@ operate() { pyrun benchmarks/scripts/campaign_operate.py "$@"; }
 # and bind requires one recorded sample before it can complete. A typed and
 # deleted character in the input line makes the runtime report activity
 # (about one second) without submitting anything: no message reaches the
-# model and nothing enters the transcript. Verified on 2.1.228 (fir login
-# node): idle for minutes = no metric; "x" + Backspace = metric within 20 s.
+# model and nothing enters the transcript. Verified on 2.1.286 (fir login
+# node): idle for 30 s = no metric; "x" + Backspace = metric within 10 s.
 wake_runtime() {  # tmux-session-name
     tmx send-keys -t "=$1:agent" -l "x"; sleep 1; tmx send-keys -t "=$1:agent" BSpace
 }
@@ -96,7 +97,8 @@ wake_runtime() {  # tmux-session-name
 # keystroke bursts: a long line followed immediately by Enter is taken for a
 # paste and the Enter becomes a newline (observed with the 121-character
 # nudge on 2.1.228: three notes stacked unsent in the box until a later
-# Enter submitted them as one message).
+# Enter submitted them as one message). The split form submits a
+# 150-character line exactly once on 2.1.286.
 type_line() {  # tmux-session-name text
     tmx send-keys -t "=$1:agent" -l "$2"; sleep 1; tmx send-keys -t "=$1:agent" Enter
 }
@@ -158,6 +160,32 @@ shape_field() { pyrun benchmarks/scripts/campaign_shape.py --runtime "$RUNTIME" 
 disc_scan() {
     pyrun benchmarks/scripts/campaign_scan.py --runtime "$RUNTIME" --roster "$ROSTER" \
         --job-id "${SLURM_JOB_ID:-manual}" "$@"
+}
+
+# The scan's class counts on one line, then each cell's note.
+disc_scan_report() {  # scan-json
+    SCAN_JSON="$1" pyrun - "$RUNTIME_NAME" "$(basename "$ROSTER")" <<'PYEOF'
+import json, os, sys
+d = json.loads(os.environ["SCAN_JSON"])
+counts = ", ".join(f"{k}={len(d[k])}" for k in ("pending", "finishable", "claimed", "done", "stranded", "blocked"))
+print(f"scan ({sys.argv[1]}, roster {sys.argv[2]}): {counts} | squeue_ok={d['squeue_ok']}")
+for cell, note in sorted(d["notes"].items()):
+    print("  note:", cell, "-", note)
+PYEOF
+}
+
+# The cells a chain step can drive, one "mode:cell" per line: finish-only
+# recoveries first, then pending cells in roster order. A cell id narrows
+# the list to that cell and refuses one that is neither.
+disc_candidates() {  # scan-json [cell]
+    SCAN_JSON="$1" pyrun - "${2:-}" <<'PYEOF'
+import json, os, sys
+d = json.loads(os.environ["SCAN_JSON"]); only = sys.argv[1]
+rows = [("finish", c) for c in d["finishable"]] + [("full", c) for c in d["pending"]]
+if only:
+    rows = [r for r in rows if r[1] == only] or sys.exit(f"{only} is not finishable or pending")
+print("\n".join(f"{m}:{c}" for m, c in rows))
+PYEOF
 }
 
 # Preflight that needs no GPU and no session: pinned runtime on PATH, a login
@@ -242,10 +270,16 @@ take_claim() {
 
 claim_holder() { cat "$RUNTIME/$1/.discovery_claim" 2>/dev/null; }
 
-# Epoch second at which this job's wall ends; 0 when squeue cannot say.
+# Epoch second at which this run's wall ends; 0 when it cannot be known. A
+# SLURM job asks squeue; a workstation run carries the end its driver chose
+# (DISC_WALL_END), refused unless it is a plain epoch second.
 wall_end_epoch() {
     local end
-    end=$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %e 2>/dev/null | head -1)
+    if [ -z "${SLURM_JOB_ID:-}" ]; then
+        case "${DISC_WALL_END:-}" in ''|*[!0-9]*) echo 0 ;; *) echo "$DISC_WALL_END" ;; esac
+        return
+    fi
+    end=$(squeue -h -j "$SLURM_JOB_ID" -o %e 2>/dev/null | head -1)
     if [ -z "$end" ] || [ "$end" = "N/A" ]; then echo 0; return; fi
     date -d "$end" +%s
 }
@@ -257,6 +291,29 @@ remaining_hours() {
     end=$(wall_end_epoch)
     [ "$end" -gt 0 ] || { echo 0; return; }
     awk -v end="$end" -v now="$(date +%s)" 'BEGIN { printf "%.2f", (end - now) / 3600 }'
+}
+
+# The job's one rule for a full cell: start only when campaign_shape predicts
+# the cell's discovery stage fits FIT_FRACTION of the wall left, from the
+# cell's own baseline time on the GPUs it is given. Prints the verdict and
+# fails when the cell does not fit or has no baseline time.
+disc_fits_wall() {  # cell gpu-list
+    pyrun - "$RUNTIME" "$1" "$2" "$(remaining_hours)" 2>&1 <<'PYEOF'
+import importlib.util, sys
+from pathlib import Path
+runtime, cell, gpus, hours = Path(sys.argv[1]), sys.argv[2], len(sys.argv[3].split(",")), float(sys.argv[4])
+spec = importlib.util.spec_from_file_location("shape", "benchmarks/scripts/campaign_shape.py")
+shape = importlib.util.module_from_spec(spec); sys.modules["shape"] = shape; spec.loader.exec_module(shape)
+state, reason = shape._read_campaign_state(runtime, cell)
+e5, _, reason = (None, 0, reason) if reason else shape._prediction_input(runtime, cell, state)
+if e5 is None:
+    sys.exit(f"no baseline time to predict from ({reason})")
+predicted = shape.predict_hours(e5, gpus)
+verdict = f"predicted {predicted:.1f} h on {gpus} GPU, {hours:.1f} h of wall left"
+if predicted > shape.FIT_FRACTION * hours:
+    sys.exit(f"{verdict}: exceeds {shape.FIT_FRACTION:.0%} of the wall")
+print(verdict)
+PYEOF
 }
 
 # Read the plan's remaining allocation from a throwaway runtime in $HOME
@@ -291,7 +348,7 @@ PYEOF
 }
 
 # The /usage panel prints "Current week (all models)" and, on the next line,
-# "<N>% used" (verified on 2.1.228).
+# "<N>% used" (verified on 2.1.286).
 usage_weekly_pct() {  # capture-file
     awk '/Current week/ {flag=1; next} flag && /% used/ {match($0, /[0-9]+%/); print substr($0, RSTART, RLENGTH-1); exit}' "$1"
 }
@@ -310,7 +367,9 @@ disc_usage_probe() {
     tmx send-keys -t "usage_probe:0.0" -l "claude --setting-sources project --strict-mcp-config"
     tmx send-keys -t "usage_probe:0.0" Enter
     sleep 20
-    tmx send-keys -t "usage_probe:0.0" -l "/usage"; tmx send-keys -t "usage_probe:0.0" Enter
+    # Separate bursts, as in type_line: 2.1.286 drops an Enter sent in the
+    # same burst as "/usage" (the command menu stays open, nothing runs).
+    tmx send-keys -t "usage_probe:0.0" -l "/usage"; sleep 1; tmx send-keys -t "usage_probe:0.0" Enter
     sleep 12
     tmx capture-pane -p -t "usage_probe:0.0" -S -80 > "$out" 2>/dev/null
     tmx kill-session -t "usage_probe" 2>/dev/null || true

@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 import autobench.campaign_stages as campaign_stages
+from _helpers import full_h100_nvidia_smi, write_reproduction_policy
 from automil.admissibility import load_candidate_policy
 from automil.cells.activity import (
     ACTIVITY_SAMPLES_FILENAME,
@@ -56,7 +57,6 @@ from autobench.campaign_stages import (
     materialize_promotion,
     open_agent_session,
     register_baseline,
-    attest_and_register_baseline,
     run_native_baseline,
     select_winner,
     validate_selection_freeze_artifact,
@@ -533,6 +533,8 @@ def test_native_baseline_runs_at_frozen_commit_and_registers(
     observed: dict[str, object] = {}
 
     def fake_run(command, **kwargs):
+        if (gpu := full_h100_nvidia_smi(command)) is not None:
+            return gpu
         if command[:2] == ["git", "rev-parse"]:
             observed["head"] = True
             return SimpleNamespace(returncode=0, stdout="c" * 40 + "\n", stderr="")
@@ -573,6 +575,7 @@ def test_native_baseline_runs_at_frozen_commit_and_registers(
             }))
         return SimpleNamespace(returncode=0)
 
+    write_reproduction_policy(repo_root, runtimes=(cell_root.parent.name,))
     monkeypatch.setattr("autobench.campaign_stages.subprocess.run", fake_run)
     state = run_native_baseline(cell_root, repo_root=repo_root, gpu_id=3)
 
@@ -583,6 +586,36 @@ def test_native_baseline_runs_at_frozen_commit_and_registers(
     assert state["baseline"]["candidate_id"] == "baseline"
     assert (cell_root / "baseline/archive/result.json").is_file()
     assert (adir / "graph.json").is_file()
+
+
+def test_native_baseline_on_a_mig_slice_is_refused_before_training(
+    staged_cell, monkeypatch,
+):
+    """Forged violation: a baseline handed a MIG slice never starts, so no
+    baseline from another GPU type can anchor the cell."""
+    cell_root, _, _, _, repo_root = staged_cell
+    write_reproduction_policy(repo_root, runtimes=(cell_root.parent.name,))
+    commands: list[list[str]] = []
+
+    def slice_node(command, **kwargs):
+        commands.append(list(command))
+        if command[0] == "nvidia-smi":
+            return SimpleNamespace(
+                returncode=0,
+                stdout="0, NVIDIA H100 80GB HBM3, Enabled\n",
+                stderr="",
+            )
+        if command[:2] == ["git", "rev-parse"]:
+            return SimpleNamespace(returncode=0, stdout="c" * 40 + "\n", stderr="")
+        if command[:3] == ["git", "diff", "--quiet"]:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        raise AssertionError(f"nothing may run on a slice, got {command[:3]}")
+
+    monkeypatch.setattr("autobench.campaign_stages.subprocess.run", slice_node)
+    with pytest.raises(CampaignStageError, match="MIG enabled"):
+        run_native_baseline(cell_root, repo_root=repo_root)
+    assert not any(command[:3] == ["git", "worktree", "add"] for command in commands)
+    assert load_stage_state(cell_root).get("baseline") is None
 
 
 def test_native_baseline_cached_registration_revalidates_local_artifacts(
@@ -649,18 +682,6 @@ def test_external_baseline_is_atomically_imported_and_portable(staged_cell, tmp_
     freeze_discovery(cell_root)
     selected = select_winner(cell_root)
     assert selected["winner"]["kind"] == "baseline"
-
-
-def test_locally_converted_baseline_is_attested_and_registered(staged_cell):
-    cell_root, _, _, _, _ = staged_cell
-    archive = _baseline(cell_root)
-    (archive / BASELINE_ATTESTATION_FILE).unlink()
-
-    state = attest_and_register_baseline(cell_root, archive)
-
-    imported = cell_root / state["baseline"]["archive"]
-    assert imported == cell_root / "baseline/archive"
-    assert (imported / BASELINE_ATTESTATION_FILE).is_file()
 
 
 @pytest.mark.parametrize("axis", [

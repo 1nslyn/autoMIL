@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from automil.activity_hooks import (
+    claude_activity_environment,
     claude_activity_settings,
     project_exporter_port,
 )
@@ -131,11 +132,17 @@ def parse_toolset(protocol: Mapping[str, Any]) -> dict[str, Any]:
     return toolset
 
 
+# A fresh compute node reads the ~300 MB claude binary cold from shared /home,
+# which took over 30 s on fir (job 61857795). The limit only catches a hung
+# binary; the version comparison is the gate.
+CLAUDE_VERSION_TIMEOUT_SECONDS = 600
+
+
 def _claude_cli_version(claude_bin: str) -> str:
     try:
         output = subprocess.run(
             [claude_bin, "--version"], capture_output=True, text=True,
-            timeout=30, check=True,
+            timeout=CLAUDE_VERSION_TIMEOUT_SECONDS, check=True,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         raise CampaignLaunchError(
@@ -389,11 +396,10 @@ def preflight(
         raise CampaignLaunchError(
             f"cannot read {settings_path}: {exc}"
         ) from exc
-    if settings != claude_activity_settings(exporter_port):
+    if settings != claude_activity_settings():
         raise CampaignLaunchError(
-            f"{settings_path} drifted from the activity observer contract "
-            f"(declared exporter port {exporter_port}); re-materialize the "
-            "cell instead of editing settings"
+            f"{settings_path} drifted from the activity observer contract; "
+            "re-materialize the cell instead of editing settings"
         )
 
     observed_version = _claude_cli_version(claude_bin)
@@ -439,7 +445,11 @@ def preflight(
     )
     return LaunchPlan(
         argv=argv,
-        env={**toolset["launcher_env"], "REPO_ROOT": str(repo_root)},
+        env={
+            **toolset["launcher_env"],
+            **claude_activity_environment(exporter_port),
+            "REPO_ROOT": str(repo_root),
+        },
         cwd=cell_root,
         agent_protocol_sha256=protocol_sha,
         instruction_path=instruction_path,
