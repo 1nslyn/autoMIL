@@ -172,7 +172,7 @@ PYEOF
 }
 
 # The cells a chain step can drive, one "mode:cell" per line: finish-only
-# recoveries first, then pending cells in roster order. A cell id narrows
+# recoveries first, then pending cells in cell-id order. A cell id narrows
 # the list to that cell and refuses one that is neither.
 disc_candidates() {  # scan-json [cell]
     SCAN_JSON="$1" pyrun - "${2:-}" <<'PYEOF'
