@@ -262,6 +262,70 @@ def test_the_job_finishes_a_cell_with_arguments_the_operator_accepts(tmp_path, u
     assert parsed.usage_json == (str(tmp_path / "operator" / "usage.json") if usage else None)
 
 
+MONITOR_PANE = "✻ Sautéed for 3s · done 3:54 AM · 1 monitor still running\n❯ \n"
+IDLE_PANE = "✻ Worked for 57s · done 4:22 AM\n❯ \n"
+SAYS_STILL_RUNNING_PANE = "⏺ Nothing is still running; discovery is complete.\n❯ \n"
+
+
+def _session_end_keys(tmp_path: Path, pane: str) -> tuple[list[str], str]:
+    """What the job types into the runtime from the end of discovery through
+    ``end_session`` (one send-keys call per line), and the cell's operator
+    events, with tmux replaced by a pane whose background work stops once
+    the agent is asked to stop it, and the scan reporting session_end once
+    /exit was typed."""
+    pane_file, keys = tmp_path / "pane.txt", tmp_path / "keys.txt"
+    pane_file.write_text(pane)
+    keys.write_text("")
+    (tmp_path / "some_cell").mkdir()
+    snippet = (
+        f'source "{LIB}"; sleep() {{ :; }}; '
+        f'tmx() {{ case "$1" in '
+        f'capture-pane) cat "{pane_file}";; '
+        f'send-keys) shift 3; printf "%s\\n" "$*" >> "{keys}"; '
+        f'case "$*" in *TaskStop*) printf "%s" "{IDLE_PANE}" > "{pane_file}";; esac;; '
+        f'esac; }}; '
+        f'pyrun() {{ grep -q "^-l /exit$" "{keys}"; }}; '
+        f'RUNTIME="{tmp_path}"; LOG="{tmp_path / "job.log"}"; '
+        f'{_job_function("stop_background_work")}; {_job_function("end_session")}; '
+        f'stop_background_work some_cell some_session; end_session some_cell some_session'
+    )
+    result = _run(["bash", "-c", snippet], _env())
+    assert result.returncode == 0, result.stderr
+    events = tmp_path / "some_cell" / "operator_events.jsonl"
+    return keys.read_text().splitlines(), events.read_text() if events.exists() else ""
+
+
+def test_background_work_is_stopped_before_exit(tmp_path):
+    """An agent that leaves a Monitor running turns /exit into a prompt, and
+    leaving through that prompt never ran the SessionEnd hook (CLAM v7,
+    2026-10-18): the agent is asked to stop that work before /exit, and the
+    request is an operator event of the cell."""
+    keys, events = _session_end_keys(tmp_path, MONITOR_PANE)
+    stop = next(i for i, key in enumerate(keys) if "TaskStop" in key)
+    assert stop < keys.index("-l /exit")
+    assert [json.loads(line)["event"] for line in events.splitlines()] == [
+        "operator_stop_background",
+    ]
+
+
+@pytest.mark.parametrize("pane", [IDLE_PANE, SAYS_STILL_RUNNING_PANE], ids=["idle", "agent-text"])
+def test_a_runtime_without_background_work_only_gets_exit(tmp_path, pane):
+    keys, events = _session_end_keys(tmp_path, pane)
+    assert keys == ["-l /exit", "Enter"]
+    assert events == ""
+
+
+@pytest.mark.parametrize("line, busy", [
+    ("✻ Deciphering… (12s · esc to interrupt)", True),
+    ("✻ Sautéing… (12s · esc to interrupt)", True),
+    ("✻ Cooked for 2m 0s", False),
+    ("✻ Sautéed for 3s · done 3:54 AM · 1 monitor still running", False),
+])
+def test_a_turn_reads_busy_whatever_its_spinner_word(line, busy):
+    result = _lib(f'agent_busy "{line}"', _env())
+    assert (result.returncode == 0) is busy
+
+
 def _shape_for(
     tmp_path: Path, mode: str, elapsed_total: float, *,
     e5_seconds: str = "", cached_folds: int = 0,

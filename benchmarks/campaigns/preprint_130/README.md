@@ -1,15 +1,15 @@
 # Preprint 130-cell campaign operations
 
 This directory contains the immutable manifest and the operator entry points for
-the full `automil-preprint-130-v7` campaign. The controller enforces the frozen
+the full `automil-preprint-130-v8` campaign. The controller enforces the frozen
 protocol independently for every cell:
 
 - native five-fold baseline on folds `0,1,2,3,4`;
 - exactly 30 charged discovery attempts, each trained and validated on all
   five folds `0,1,2,3,4`, with a 12-hour agent-active safety cap per cell;
 - winner selection by the paired five-fold validation lift over the baseline:
-  the best attempt replaces the baseline whenever its lift is above zero
-  (Section 5);
+  the best attempt replaces the baseline only if its lift exceeds
+  `max(0.01, 2.93 x paired SE)` (Section 5);
 - one freeze of the final grid's 78 validation winners before any held-out
   read (a rehearsal set is frozen and certified on its own, Section 6);
 - paired baseline-and-winner reveal of the already sealed five-fold held-out
@@ -72,10 +72,22 @@ records the re-scored validation lift, and moves the cell to
 `winner-rescored`; certification averages fifteen fold models per candidate
 (the five discovery folds and the ten re-score folds).
 
+Protocol `preprint-v8` (2026-10-22) restores v6's winner rule and keeps v7's
+readout: the leader replaces the baseline only if its lift exceeds
+`max(0.01, 2.93 x paired SE)` (`campaign.max_lift_winner`), because the KRAS
+v7 trial showed the validation-best attempt deploys noise (its 5-cell mean
+re-scored validation gain was below zero). The re-score on
+`devcv_r1`/`devcv_r2` and the fifteen-fold certification are unchanged; a
+kept baseline is re-scored alone and certifies a lift of zero. The proposal
+policy gains section 3c, what earlier attempts settled on these arms, and
+the discovery job asks an agent that left a Monitor or background shell
+running to stop it before `/exit`, since leaving the runtime through its
+"Background work is running" prompt never ran the SessionEnd hook.
+
 There is no final retraining. Crashes, partial runs, and launch failures
 consume discovery attempts — an attempt is billed exactly once, when its spec
 is archived. An attempt that does not complete all five folds cannot win. The
-native baseline stays unless the leader's lift is above zero; ties between
+native baseline stays unless the leader's lift exceeds the bar; ties between
 searched candidates use the stable node ID.
 
 ## 1. Preflight
@@ -563,8 +575,10 @@ settings. Every login on one plan draws on the same weekly window.
 
 Every distinct complete discovery attempt is a candidate. Each candidate's lift
 is its five-fold validation mean minus the baseline's, paired fold by fold. The
-leader, the candidate with the highest lift, replaces the baseline whenever
-its lift is above zero. Otherwise the cell keeps its native baseline. Once the discovery session has
+leader, the candidate with the highest lift, replaces the baseline only if its
+lift exceeds `max(0.01, 2.93 x paired SE)`, with the SE pooled over the
+candidates; 2.93 is Sidak's one-sided 5% value for the best of 30 attempts.
+Otherwise the cell keeps its native baseline. Once the discovery session has
 ended (Section 4), select the winner:
 
 ```bash

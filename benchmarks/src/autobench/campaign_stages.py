@@ -69,8 +69,8 @@ from autobench.campaign import (
     content_sha256,
     file_sha256,
     load_manifest,
+    max_lift_winner,
     unique_complete_sources,
-    val_best_winner,
     validate_agent_protocol,
 )
 from autobench.campaign_gpu import CampaignGpuError, require_declared_gpu
@@ -2183,14 +2183,14 @@ def _winner_selection(
 
     Each candidate carries ``candidate_id``, ``candidate_sha256`` and
     ``validation_folds``; the rule pairs their fold primary values with the
-    baseline's (:func:`autobench.campaign.val_best_winner`).
+    baseline's (:func:`autobench.campaign.max_lift_winner`).
     """
     for folds in (baseline_folds, *(c["validation_folds"] for c in candidates)):
         if [fold["fold_index"] for fold in folds] != list(CERTIFICATION_FOLDS):
             raise CampaignStageError(
                 "winner selection requires exact five-fold evidence"
             )
-    return val_best_winner(
+    return max_lift_winner(
         [fold["primary_value"] for fold in baseline_folds],
         [{
             "candidate_id": candidate["candidate_id"],
@@ -3633,7 +3633,7 @@ def _validate_process_selection(
         )]
         for value in values:
             _process_unit_interval(value, f"{cell_id}.selection.fold_value")
-        expected = val_best_winner(baseline_values, [{
+        expected = max_lift_winner(baseline_values, [{
             "candidate_id": entry["candidate_id"],
             "candidate_sha256": entry["candidate_sha256"],
             "fold_values": entry["fold_values"],

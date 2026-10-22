@@ -8,6 +8,32 @@ autoMIL: F2-readiness framework refactor.
 
 ## Unreleased
 
+- **Protocol `preprint-v8`: the Sidak winner bar is back, the re-score and the
+  fifteen-fold readout stay, and the agent reads what earlier attempts
+  settled.** In the KRAS v7 trial the validation-best attempt was deployed in
+  every cell and the 5-cell mean of the re-scored validation lift was below
+  zero: without a bar the rule deploys selection noise. The winner rule is
+  `campaign.max_lift_winner` again, as in `preprint-v5`/`v6`: the leader
+  replaces the baseline only if its paired five-fold lift exceeds
+  `max(WINNER_FLOOR, WINNER_SE_MULTIPLIER × paired SE)` (0.01 and 2.93, the
+  pooled-SE fields are back in the selection record). The re-score on
+  `devcv_r1`/`devcv_r2` and certification over fifteen fold models are
+  unchanged; a kept baseline is re-scored alone and certifies a lift of zero.
+  The proposal policy gains section 3c, "Prior experience", from the recipe
+  playbook (what about 900 earlier attempts settled per arm and how to spend
+  the opening batch), with two edits: the ABMIL four-change opening attempt
+  is left out of its opening-batch advice, since section 3b allows one change
+  per opening attempt, and its header names the two held-out readings it
+  carries (both from cohorts outside the roster). Before the usage capture
+  and `/exit`, the discovery job asks an agent whose status line still shows
+  a Monitor or background shell running to stop it (`stop_background_work`,
+  recorded in the cell's `operator_events.jsonl`): with a Monitor left
+  running, `/exit` opens a "Background work is running" prompt, and leaving
+  through it never ran the SessionEnd hook (CLAM v7, which then needed an
+  operator-attested close). `agent_busy` also reads a spinner word with an
+  accent ("Sautéing…") as a running turn. The manifest (cell ids now end in
+  `__preprint-v8`), the rosters, the analysis plan, the proposal policy and
+  `agent_protocol.json` are regenerated.
 - **Protocol `preprint-v7`: deploy the validation-best attempt, re-score it on
   fresh partitions, and read the test on fifteen fold models.** On 372
   validation slides about ±0.009 of an attempt's ±0.0125 validation noise

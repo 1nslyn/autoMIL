@@ -24,6 +24,7 @@ DISC_CAMPAIGN_REL="benchmarks/campaigns/preprint_130"
 # queue is drained and attempts remain (see watch_discovery).
 DISC_NUDGE_IDLE_S=1800
 DISC_NUDGE_LINE="Operator note: no agent activity has been observed for $((DISC_NUDGE_IDLE_S / 60)) minutes while attempts remain. Continue per your policy."
+DISC_STOP_BACKGROUND_LINE="Operator note: this session is ending now. Stop every Monitor and background shell you started with TaskStop and leave your submitted attempts as they are, then reply done."
 DISC_NUDGE_MIN_GAP_S=3600
 DISC_NUDGE_MAX=3
 DISC_WEEKLY_USAGE_MAX_PCT=85
@@ -106,12 +107,12 @@ type_line() {  # tmux-session-name text
     tmx send-keys -t "=$1:agent" -l "$2"; sleep 1; tmx send-keys -t "=$1:agent" Enter
 }
 
-# The runtime shows a spinner line ("✻ Deciphering…") while a turn runs;
+# The runtime shows a spinner line ("✻ Deciphering…", "✻ Sautéing…") while a turn runs;
 # after it, the same glyph reads "✻ Cooked for 2m 0s". Text typed during a
 # turn is queued into that turn and a /usage or /exit typed then is never
 # executed as a command, so callers wait for an idle box first.
 agent_busy() {  # pane-text
-    grep -qE '^[^[:alnum:][:space:]]{1,6} [A-Za-z]+…' <<< "$1"
+    grep -qE '^[^[:alnum:][:space:]]{1,6} [^[:space:]]+…' <<< "$1"
 }
 wait_idle() {  # tmux-session-name [limit_s]
     local waited=0 limit="${2:-600}"

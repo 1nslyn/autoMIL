@@ -103,7 +103,7 @@ Your 26 = 13 classification + 13 survival, where 13 = (4 aggregators × 3 tile
 encoders) + 1 TITAN arm. Cell ids look like:
 
 ```
-tcga_luad__kras__uni_v2__clam__s42__preprint-v7
+tcga_luad__kras__uni_v2__clam__s42__preprint-v8
 ```
 
 ---
@@ -225,7 +225,7 @@ Claude session and every command run after `cd` must resolve the same workspace:
 
 ```bash
 export REPO_ROOT="$(git rev-parse --show-toplevel)"
-export CELL="$REPO_ROOT/benchmarks/campaigns/preprint_130/runtime/tcga_lgg__idh1__uni_v2__clam__s42__preprint-v7"
+export CELL="$REPO_ROOT/benchmarks/campaigns/preprint_130/runtime/tcga_lgg__idh1__uni_v2__clam__s42__preprint-v8"
 ```
 
 The day-to-day driver is the operator CLI, `campaign_operate.py`. It adds
@@ -260,7 +260,7 @@ before the formal session can start:
   another cell's live daemon claims `--gpu N`**. This cell's own daemon is
   exempt.
 - **tmux session** named from the full cell id, sanitized for tmux (e.g.
-  `tcga_luad__kras__uni_v2__clam__s42__preprint-v7`), with three windows:
+  `tcga_luad__kras__uni_v2__clam__s42__preprint-v8`), with three windows:
   `baseline`, `orch`, `agent`.
 - **`baseline` window**: the manifest-locked five-fold native baseline
   (outside the 30-attempt budget; it takes a lock, so a duplicate refuses).
@@ -537,8 +537,8 @@ print a held-out value. Run it between every step.
 
 The phase order is `discovery → selection-ready → winner-frozen →
 winner-rescored → certified`.
-The winner is the native baseline unless the best candidate's validation lift
-is above zero (campaign README §5).
+The winner is the native baseline unless the best candidate clears the winner
+bar (campaign README §5).
 
 ### A.2. Run the native baseline
 
@@ -659,8 +659,9 @@ uv run --project "$REPO_ROOT" --package autobench python "$REPO_ROOT/benchmarks/
 
 One winner, chosen on the five-fold **validation** values. Each distinct
 complete candidate's lift is its five-fold mean minus the baseline's, paired
-fold by fold; the leader replaces the baseline when its lift is above zero,
-and otherwise the baseline stays. Immutable once written. Still no test data
+fold by fold; the leader replaces the baseline only if its lift exceeds
+`max(0.01, 2.93 × paired SE)`, with the SE pooled over the candidates, and
+otherwise the baseline stays. Immutable once written. Still no test data
 anywhere.
 
 ### A.7. Finalize the session attestation

@@ -169,7 +169,9 @@ def test_protocol_uses_all_five_validation_folds_without_final_retraining(manife
         "metric_source": "validation",
         "pool": "unique-complete-discovery-candidates",
         "statistic": "paired-fold-lift-over-baseline",
-        "rule": "val-best",
+        "rule": "sidak-max-lift",
+        "floor": 0.01,
+        "se_multiplier": 2.93,
         "folds": list(CERTIFICATION_FOLDS),
     }
     assert protocol["winner_rescore"] == {

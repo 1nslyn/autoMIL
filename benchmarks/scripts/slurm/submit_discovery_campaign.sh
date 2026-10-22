@@ -279,6 +279,24 @@ PYEOF
 
 # /exit into the agent window, then wait for SessionEnd evidence (journal
 # session_end, read by campaign_scan.py). One resend, then give up loudly.
+# A Monitor or background shell the agent left running turns /exit into a
+# "Background work is running" prompt, and leaving the runtime through that
+# prompt never ran the SessionEnd hook (CLAM v7, 2026-10-18). Before the
+# usage capture and /exit, an agent whose status line still shows such work
+# is asked to stop it, so /exit takes the ordinary path. The request holds on
+# the deadline path too and names runtime tasks, never submitted attempts.
+stop_background_work() {  # cell name
+    local pane
+    wait_idle "$2" >> "$LOG" 2>&1 || true
+    pane=$(tmx capture-pane -p -t "=$2:agent" 2>/dev/null)
+    grep -qE '· [0-9]+ [a-z ]+ still running' <<< "$pane" || return 0
+    type_line "$2" "$DISC_STOP_BACKGROUND_LINE"
+    printf '{"event":"operator_stop_background","at":"%s"}\n' "$(date -Is)" >> "$RUNTIME/$1/operator_events.jsonl"
+    echo "[$1] background work still running; asked the agent to stop it" >> "$LOG"
+    sleep 15   # let the turn start before waiting for it to end
+    wait_idle "$2" >> "$LOG" 2>&1 || echo "[$1] runtime still busy after the stop request" >> "$LOG"
+}
+
 end_session() {
     local cell="$1" name="$2" attempt
     for attempt in 1 2; do
@@ -398,6 +416,7 @@ print(m.RELEASE_LINE)")
     deadline=$(( wall_end - DISC_FINISH_RESERVE_H * 3600 ))
     outcome=$(watch_discovery "$cell" "$name" "$deadline")
     if [ "$outcome" = "deadline" ]; then
+        stop_background_work "$cell" "$name"
         scrape_usage "$cell" "$OPDIR/usage.json" 2>> "$LOG" || echo "[$cell] exporter scrape failed at the deadline" >> "$LOG"
         capture_status "$name" "$OPDIR/usage_after.txt"
         end_session "$cell" "$name" || true
@@ -410,6 +429,7 @@ print(m.RELEASE_LINE)")
     fi
 
     # 6. Usage capture, session end, then the finish ladder.
+    stop_background_work "$cell" "$name"
     scrape_usage "$cell" "$OPDIR/usage.json" 2>> "$LOG" || echo "[$cell] exporter scrape failed; finish will record usage as unavailable" >> "$LOG"
     capture_status "$name" "$OPDIR/usage_after.txt"
     if ! end_session "$cell" "$name"; then

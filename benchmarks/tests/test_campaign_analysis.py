@@ -24,8 +24,8 @@ from autobench.campaign import (
     content_sha256,
     file_sha256,
     load_manifest,
+    max_lift_winner,
     unique_complete_sources,
-    val_best_winner,
 )
 from autobench.campaign_analysis import (
     CampaignAnalysisError,
@@ -230,7 +230,7 @@ def _search_process(cell_id: str) -> dict:
             "resources": _missing_resources(DISCOVERY_ATTEMPTS),
         },
         # No attempt completed: the pool is empty and the rule keeps the baseline.
-        "selection": val_best_winner(BASELINE_FOLD_VALUES, []),
+        "selection": max_lift_winner(BASELINE_FOLD_VALUES, []),
     }
 
 
@@ -246,7 +246,7 @@ def _selection_over(attempts: list[dict], node_ids: list[str]) -> dict:
     """The winner rule's own record over ``node_ids`` in that order, each a
     run whose every fold sits at its attempt's validation mean."""
     by_node = {row["node_id"]: row for row in attempts}
-    return val_best_winner(BASELINE_FOLD_VALUES, [
+    return max_lift_winner(BASELINE_FOLD_VALUES, [
         {
             "candidate_id": node_id,
             "candidate_sha256": by_node[node_id]["candidate_sha256"],
