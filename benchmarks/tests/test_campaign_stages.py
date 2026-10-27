@@ -40,12 +40,10 @@ from autobench.campaign import (
     SPLIT_STRATEGY,
     STAGE_FOLDS,
     SUBMIT_CLOCK_SKEW_TOLERANCE_SECONDS,
-    WINNER_FLOOR,
-    WINNER_SE_MULTIPLIER,
     content_sha256,
     file_sha256,
-    max_lift_winner,
     unique_complete_sources,
+    val_best_winner,
 )
 from autobench.campaign_stages import (
     BASELINE_ATTESTATION_FILE,
@@ -1569,7 +1567,7 @@ def _selected(staged_cell, lifts=None, *, completed=12, source_at=None):
 
 def _rule_on_state(state):
     """The winner rule run on exactly the evidence the state froze."""
-    return max_lift_winner(
+    return val_best_winner(
         [fold["primary_value"] for fold in state["baseline"]["validation_folds"]],
         [{
             "candidate_id": candidate["candidate_id"],
@@ -1579,27 +1577,6 @@ def _rule_on_state(state):
             ],
         } for candidate in state["discovery"]["candidates"]],
     )
-
-
-def _fold_noise(lift, amplitude=0.07):
-    """Per-fold deltas that alternate in sign and average to ``lift``."""
-    return [
-        lift - amplitude / len(CERTIFICATION_FOLDS) + amplitude * (-1) ** fold
-        for fold in CERTIFICATION_FOLDS
-    ]
-
-
-def _noise_pool_lifts():
-    """Twelve candidates, every one with alternating-sign per-fold deltas.
-    Eleven differ from one another by at most 0.01 in mean lift; node_0004
-    is the best of the twelve at 0.075."""
-    others = [f"node_{index:04d}" for index in range(1, 13) if index != 4]
-    lifts = {
-        node_id: _fold_noise(0.001 * (position - 5))
-        for position, node_id in enumerate(others)
-    }
-    lifts["node_0004"] = _fold_noise(0.075)
-    return lifts
 
 
 #: Every completed candidate sits below the baseline on every fold: the
@@ -1622,8 +1599,7 @@ POOLS = pytest.mark.parametrize(
 
 def test_a_clearly_better_candidate_becomes_the_searched_winner(staged_cell):
     """One candidate beats the baseline by the same 0.05 on every fold, so
-    its lead carries no fold noise and clears the floor: it is the frozen
-    winner. Its certification sources
+    its lift is above zero: it is the frozen winner. Its certification sources
     are its own discovery archive's five sealed folds plus the five of each
     re-score partition."""
     cell_root, adir, _, _, _ = staged_cell
@@ -1677,43 +1653,16 @@ def test_a_clearly_better_candidate_becomes_the_searched_winner(staged_cell):
     }
 
 
-def test_a_tiny_lead_below_the_floor_keeps_the_baseline(staged_cell):
-    """A leader 0.001 above the baseline on every fold carries no fold noise,
-    so the bar is the floor, and 0.001 does not clear it."""
+def test_a_tiny_positive_lead_is_the_searched_winner(staged_cell):
+    """No significance gate: a leader 0.001 above the baseline on every fold
+    is deployed."""
     state = _selected(staged_cell, {"node_0003": 0.001})
 
     winner = state["winner"]
-    record = winner["selection"]
-    assert winner["kind"] == "baseline"
-    assert record["leader"] == "node_0003"
-    assert record["leader_lift"] == pytest.approx(0.001)
-    assert record["bar"] == WINNER_FLOOR
-    assert record["accepted"] is False and record["winner"] == "baseline"
-
-
-def test_a_lead_inside_the_noise_of_the_search_keeps_the_baseline(staged_cell):
-    """Every candidate's per-fold deltas alternate in sign, so the paired SE
-    is wide. The leader's lift would clear a two-SE bar for one attempt, but
-    not the bar for the best of thirty attempts, so the baseline stays."""
-    state = _selected(staged_cell, _noise_pool_lifts())
-
-    for candidate in state["discovery"]["candidates"]:
-        deltas = [
-            fold["primary_value"] - base for fold, base in zip(
-                candidate["validation_folds"], BASELINE_FOLD_VALUES,
-            )
-        ]
-        assert all(a * b < 0 for a, b in zip(deltas, deltas[1:]))
-    winner = state["winner"]
-    record = winner["selection"]
-    assert winner["kind"] == "baseline"
-    assert winner["candidate_id"] == "baseline"
-    assert winner["sealed_fold_sha256"] is None
-    assert winner["lift_over_baseline"] == pytest.approx(0.0)
-    assert record["leader"] == "node_0004"
-    assert 2 * record["standard_error"] < record["leader_lift"] < record["bar"]
-    assert record["bar"] == WINNER_SE_MULTIPLIER * record["standard_error"] > WINNER_FLOOR
-    assert record["accepted"] is False and record["winner"] == "baseline"
+    assert winner["kind"] == "searched"
+    assert winner["candidate_id"] == "node_0003"
+    assert winner["lift_over_baseline"] == pytest.approx(0.001)
+    assert winner["selection"]["accepted"] is True
 
 
 def test_a_leader_below_the_baseline_keeps_the_baseline(staged_cell):
@@ -1802,7 +1751,7 @@ def _validate_process(process):
 
 def _reissued(selection):
     """The record the rule gives on a record's own, possibly edited, inputs."""
-    return max_lift_winner(
+    return val_best_winner(
         selection["baseline_fold_values"], selection["pool"],
     )
 
@@ -2629,13 +2578,11 @@ def test_baseline_winner_certification_unseals_existing_folds_once(staged_cell):
 
 
 def test_a_baseline_winner_over_a_populated_pool_certifies(staged_cell):
-    """Twelve candidates, the best of them above the baseline but inside the
-    noise of the search: the freeze carries the whole pool and its record,
-    the baseline is the winner, and its sealed folds are the ones certified
-    with a lift of zero."""
+    """Twelve candidates, none above the baseline: the freeze carries the
+    whole pool and its record, the baseline is the winner, and its sealed
+    folds are the ones certified."""
     cell_root, _, _, _, _ = staged_cell
-    selected = _selected(staged_cell, _noise_pool_lifts())
-    assert selected["winner"]["selection"]["leader_lift"] > 0
+    selected = _selected(staged_cell, TRAILING_POOL_LIFTS)
     assert selected["winner"]["kind"] == "baseline"
     assert selected["discovery"]["unique_complete_candidates"] == 12
     _write_global_selection_freeze(cell_root)

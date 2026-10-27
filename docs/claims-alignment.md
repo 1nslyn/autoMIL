@@ -29,7 +29,7 @@ behavior were updated to the contract shape.
 PR #39 (native Claude active-time metering) and PR #40 (campaign operator
 runbook). The campaign protocol is now `preprint-v4`: **30 charged attempts
 + 12h natively-metered agent-active time** per cell
-(`automil-preprint-130-v8` manifest). Where a row below cites 60 attempts
+(`automil-preprint-130-v9` manifest). Where a row below cites 60 attempts
 or a 6h/7d time stance, that is the audited pre-merge state; the A10 and
 C-i rows record their post-merge supersession explicitly, and A9's
 bill-at-archive invariant now lives inside #39's fail-closed admission
@@ -53,7 +53,7 @@ the manifest). Mapped to the figure plan and the proposal's RQs:
 | # | Claim | Pre-registered estimand | Mechanism that must carry it |
 |---|---|---|---|
 | C1 | The corrected full-pipeline benchmark exists and is complete (130 cells: 5 datasets × 2 tasks × {4 tile arms × 3 encoders + TITAN}) | `missingness` (fail-closed census) | manifest + `run-baseline`/`register-baseline` + certification chain |
-| **C2** | **Equal-effort agentic recipe search produces a real, honestly-measured lift over the native default** (fig-3 successor; RQ1 evidence base) | `agentic_lift`: frozen winner − native baseline, sealed-test, per cell; sign counts poolable, magnitudes per task family (`aggregation.primary_by_task_family`: binary/multiclass on test_auc, ordinal grade on test_qwk, survival on test_c_index) | 30-attempt discovery, every attempt on folds 0–4 (12h metered agent-active, preprint-v5) → winner by the paired 5-fold validation lift over the baseline, against a bar set for the best of 30 → campaign-wide freeze → paired reveal |
+| **C2** | **Equal-effort agentic recipe search produces a real, honestly-measured lift over the native default** (fig-3 successor; RQ1 evidence base) | `agentic_lift`: frozen winner − native baseline, sealed-test, per cell; sign counts poolable, magnitudes per task family (`aggregation.primary_by_task_family`: binary/multiclass on test_auc, ordinal grade on test_qwk, survival on test_c_index) | 30-attempt discovery, every attempt on folds 0–4 (12h metered agent-active, preprint-v5) → winner by the paired 5-fold validation lift over the baseline, deployed when above zero → campaign-wide freeze → paired reveal |
 | C3 | Recipe search changes aggregator *rankings* (recipe-bias claim, RQ1) | `tile_ranking_response`: rank shift, Kendall τ-b, top-arm-set change per (dataset, task, encoder) block | same, aggregated across the 30 tile blocks |
 | C4 | The survival axis works; TITAN reported separately | `aggregation.primary_by_task_family.survival`, `titan_lift` | survival trainers + nllsurv pin + separate-regime rule |
 | C5 | The search is auditable and test never drives it (val-firewall, RQ4) | `search_process` census; `status: frozen-before-held-out-certification` | born-sealing, launch admissibility, process census, session attestation |
@@ -234,14 +234,14 @@ optimizer-wrapper route would remain live on CLAM):
   deltas came from recipe knobs alone: optimizer, epochs, checkpoint policy).
 - The pre-registered C2 is **descriptive and sign-based** — it does not promise
   anchor-sized lifts, and the campaign's design (five-fold validation of every
-  attempt, parent-SE margin, a winner bar set for the best of 30 attempts,
+  attempt, parent-SE margin, deploying the validation-best attempt,
   sealed paired reveal, no p-values) makes a modest true lift honestly
   reportable and a null result survivable (the proposal's §8 pivot: "recipe
   bias is modest under architecture-preserving constraints among
   defaults-tuned arms" — still a publishable audit finding).
 - The residual risk is **effect size on the two small cohorts** (≈10 val
-  patients/fold): the winner bar, 2.93 × the paired SE of the five folds,
-  widens with that noise; expect visible
+  patients/fold): the validation-best attempt is deployed whenever it beats the
+  baseline, so the best of 30 is biased upward by that noise; expect visible
   val→test shrinkage and pre-commit to showing it (the census already captures
   the val trajectory per attempt).
 

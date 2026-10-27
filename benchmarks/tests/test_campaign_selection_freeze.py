@@ -23,8 +23,8 @@ from autobench.campaign import (
     content_sha256,
     file_sha256,
     load_manifest,
-    max_lift_winner,
     unique_complete_sources,
+    val_best_winner,
 )
 from autobench.campaign_stages import (
     BASELINE_ATTESTATION_FILE,
@@ -176,7 +176,7 @@ def _freeze_ready_state(runtime_root: Path, cell: dict, manifest_hash: str) -> P
     })
     # No attempt completed, so the pool is empty and the rule keeps the
     # baseline; the record is the rule's own, never written by hand.
-    selection = max_lift_winner(
+    selection = val_best_winner(
         [fold["primary_value"] for fold in baseline_folds], [],
     )
     state["winner"] = {
@@ -648,7 +648,7 @@ def _searched_process(session_id: str, binding: str) -> dict:
         for index in range(DISCOVERY_ATTEMPTS)
     ]
     means = {row["node_id"]: row["validation_mean"] for row in attempts}
-    selection = max_lift_winner(
+    selection = val_best_winner(
         [BASELINE_VALUE] * 5,
         [
             {
@@ -978,7 +978,7 @@ def _active_ids() -> list[str]:
 
 BAD_ROSTERS = {
     "unknown-id": lambda: _roster_with(
-        cell_ids=AIHUB_IDS[:-1] + ["tcga_hnsc__grade__nope__abmil__s42__preprint-v8"],
+        cell_ids=AIHUB_IDS[:-1] + ["tcga_hnsc__grade__nope__abmil__s42__preprint-v9"],
     ),
     "off-roster-id": lambda: _roster_with(cell_ids=AIHUB_IDS[:-1] + [_off_roster_id()]),
     "duplicate-id": lambda: _roster_with(cell_ids=AIHUB_IDS[:-1] + [AIHUB_IDS[0]]),

@@ -8,6 +8,18 @@ autoMIL: F2-readiness framework refactor.
 
 ## Unreleased
 
+- **Protocol `preprint-v9`: the winner bar is dropped again; everything else
+  in `preprint-v8` stays.** The cell deploys the attempt with the largest
+  paired five-fold validation lift whenever that lift is above zero
+  (`campaign.val_best_winner`, as in `preprint-v7`). In the KRAS v8 round the
+  bar kept the baseline in three cells whose leaders (+3.7%, +1.6%, +4.0%
+  when selected) still gained +1.1%, +0.3% and +1.2% when retrained on the
+  `devcv_r1`/`devcv_r2` partitions, validation only. Section 3c of the
+  proposal policy, the re-score, the fifteen-fold certification and the
+  discovery job's background-work stop are unchanged. The manifest (cell ids
+  end in `__preprint-v9`), the rosters, the analysis plan and
+  `agent_protocol.json` are regenerated.
+
 - **Protocol `preprint-v8`: the Sidak winner bar is back, the re-score and the
   fifteen-fold readout stay, and the agent reads what earlier attempts
   settled.** In the KRAS v7 trial the validation-best attempt was deployed in

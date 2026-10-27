@@ -1,9 +1,9 @@
 {
   "analysis_plan": {
     "path": "benchmarks/campaigns/preprint_130/analysis_plan.json",
-    "sha256": "169ea3cb5f757b58601181adb8f117f3bf88c3c2dd5a3e240ea018d27b67d1c4"
+    "sha256": "6dc0aa44add1421d850d8fe680aaee857ba959f5034e6bc9ab04d93b023f5310"
   },
-  "campaign_id": "automil-preprint-130-v8",
+  "campaign_id": "automil-preprint-130-v9",
   "cells": [
     {
       "budget_identity": {
@@ -13,8 +13,8 @@
         "mil_model": "clam mb",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "977c8372a98cee42d4164f3640d417f341ef9b3fd4ceacbe9d175ac322cc532a",
+      "cell_id": "tcga_luad__kras__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "db37214e55248fd535dbe566fd77d1e68d9b362d7c33b0c75d865b6f0c9a31cf",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -56,7 +56,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -79,8 +79,8 @@
         "mil_model": "clam mb",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "d89214f98bb3b509f3bb982bcd80635a8fb165a20f835c250ef0c98e81367c21",
+      "cell_id": "tcga_luad__kras__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "83fb1007d651dda2f99610a83453babef74c1c2db3416456b2103405d1893017",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -122,7 +122,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -145,8 +145,8 @@
         "mil_model": "clam mb",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "392c7ba458c2e9d24973913ef6e815f301a17ee42312c6bcc4b9091ffc454503",
+      "cell_id": "tcga_luad__kras__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "981aa3afabfdbdab55aebdd77b46ccebdec14fbe891c6442d389528c755dd9b9",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -188,7 +188,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -211,8 +211,8 @@
         "mil_model": "simple mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "29156aae02f711256a8e01e7f9c95213be678452d4dd95df5a6d16044e82b127",
+      "cell_id": "tcga_luad__kras__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "7d5b90408a7ee6b3ef3974fb47d982f00802811f1d08140e281617664a60b399",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -254,7 +254,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -277,8 +277,8 @@
         "mil_model": "simple mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "d0693a8646747b9f89e7dd03932d83b7e6a028f2eb409811030cb35b42777935",
+      "cell_id": "tcga_luad__kras__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "6b281c7f2abfe954c35c588755eff28826782a531e7e499651b959c21e0595b4",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -320,7 +320,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -343,8 +343,8 @@
         "mil_model": "simple mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "aa1f0d468dc29864852b741c05daa7de0c49331c4e4a809a0e717c7003760cbd",
+      "cell_id": "tcga_luad__kras__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "a13b879249f5c7f4e044a5f2070cc2c063bd240f1d3853f508713cac41b69bdd",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -386,7 +386,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -409,8 +409,8 @@
         "mil_model": "abmil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "e36fc6dc3d60c5bd3232c7092e9b7e7ce8e6d2bca6bd148b5e32c406ce93682f",
+      "cell_id": "tcga_luad__kras__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "5e64892b2505b15dcce8647602799031179cae1d855e96805e8d7861e0d1ee61",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -452,7 +452,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -475,8 +475,8 @@
         "mil_model": "abmil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "fee08cd09cdc5b618cdea63d72790b6da6bd72a10356c4c60fc531b3edd236a7",
+      "cell_id": "tcga_luad__kras__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "4501129b43b5f1b15c4365328063533f203ea14ae0bb5c62b644d959e4c8aed3",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -518,7 +518,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -541,8 +541,8 @@
         "mil_model": "abmil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "241b166381c7c9b09b937b9c0dfc7f852513589d14fecbd33fd4483b075a09c4",
+      "cell_id": "tcga_luad__kras__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "84c8e69ff663f86b1a5df71cd7d6431ce3893a3a2236efc43c97f6e3a6610888",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -584,7 +584,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -607,8 +607,8 @@
         "mil_model": "dtfd mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "efc92d8f03986d78bb8f7d01f6e0a702ed961e68949eee7cb9d7aa7517658d9d",
+      "cell_id": "tcga_luad__kras__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "7bbd1d1c937b72ef0f923d2dfdaf535bbf36cf5459361faba5113b3aaffe0c05",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -650,7 +650,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -673,8 +673,8 @@
         "mil_model": "dtfd mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "06ba8b7ace2c5aeecef280cc9cf1638bdac11d8d60ea0cd7d318efe544f0f24f",
+      "cell_id": "tcga_luad__kras__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "6adb8a381202ab1e5c20d3263f78f3c75623d7269277cfa657554faaa8295196",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -716,7 +716,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -739,8 +739,8 @@
         "mil_model": "dtfd mil",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "ba31c1454d748ebf9419fea8006f833f42be8cf75a88bcb71e00b2ea33c3d3d7",
+      "cell_id": "tcga_luad__kras__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "36fc4f4e6f6305b349db6aff8d10b8fab402fd87bbdc7dca1e8dc9fcd303a365",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -782,7 +782,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -805,8 +805,8 @@
         "mil_model": "titan",
         "task": "kras"
       },
-      "cell_id": "tcga_luad__kras__titan__titan__s42__preprint-v8",
-      "cell_sha256": "caf1ed3d419f2f72f66b62025f302b4a333dfa3d02021af65fe24e64a6483cbb",
+      "cell_id": "tcga_luad__kras__titan__titan__s42__preprint-v9",
+      "cell_sha256": "4e88be62a70531e2cec43295752a54f547e55e1522d0c518fa4bf861078922a8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task kras --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -848,7 +848,7 @@
         "arm": "titan",
         "dataset": "tcga_luad",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "kras"
       },
@@ -871,8 +871,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "9fcd64afcc0956cd3810cfa350fdb49314074f80b59d969247923121dc38aacd",
+      "cell_id": "tcga_luad__os__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "602882b785c0faf4448194c60448e6be9d41ec8855ea90629415d6b7a4db11c3",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -887,7 +887,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -910,8 +910,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "fb36bcc5d998697763c5286cb2af4b2f0a2f7f25f87bdea9c7b0ac5d1065578a",
+      "cell_id": "tcga_luad__os__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "14a23a9602ccdb52549a7617ec2b77079a6bf5dd6a526649a21dbac7aeb5f0cf",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -926,7 +926,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -949,8 +949,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "367ec42034be5c3b6af16024a3e908554c588efb6467cbf84c63ba3078bb8f07",
+      "cell_id": "tcga_luad__os__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "e881b02368b60b3fbe60f797d7aa7e651962f3d47e4a367fff5a075c340b2fb9",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -965,7 +965,7 @@
         "arm": "clam",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -988,8 +988,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "8792b205d3bf79f4e952e21d5a2f8f495c57eb6dfa4aabcaf25df0aee1e0a811",
+      "cell_id": "tcga_luad__os__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "ebc1d05b48a6e50fa490cd899d7d8f7e6e6d3e83920452a1897b91066c7e64ab",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1004,7 +1004,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1027,8 +1027,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "99b0d23df057e9f92093ee453a1625a86c2878ae3abd46d3dc150e79d8530250",
+      "cell_id": "tcga_luad__os__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "63946868abebfe66124b5068be1a32f8685cb76cdf33b5aace49ab1ae5f30aa4",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1043,7 +1043,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1066,8 +1066,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "16073dcf7b6f4a19a18cfc1b4f6c0fad07a743e89c752dbd662a0019f8a63d47",
+      "cell_id": "tcga_luad__os__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "6a85f68be9a4342cf97ca48a9bb8dce9a5b41c04d2188a5eb4cc9e9ebe0d2008",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1082,7 +1082,7 @@
         "arm": "nnmil",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1105,8 +1105,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "ddcabfc3169dfa8e49679ba1523f3cd03be0d8076d5e7d121affe20188dac731",
+      "cell_id": "tcga_luad__os__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "91c34a88ad0c58b2d4a5cd265327b1fa10e144fd54e60ca7414afbca59636787",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1121,7 +1121,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1144,8 +1144,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "d61ccee013f6ebd318b26db88e77205dd32700bf292cf18ddffda67b60728d0b",
+      "cell_id": "tcga_luad__os__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "8fb44ad94f15f57e840032c33b552b0e3fb019db3b0b060302753ab17d2019cf",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1160,7 +1160,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1183,8 +1183,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "874edb9fed344742946597fff3d4318bd3727f5d805a999f53dc9c6ca54677f0",
+      "cell_id": "tcga_luad__os__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "34e8f5c9eb486196bac6df89709e2de7bdf8ccdb28664678a5e249e1fb6a6571",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1199,7 +1199,7 @@
         "arm": "abmil",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1222,8 +1222,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "4449544ae30adebfde7d9e972dc6867bbb6e1fb53851f5b47d049ec7c50ad9ae",
+      "cell_id": "tcga_luad__os__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "dbf3f8ab6c850da26a488b8a712460f2407336317b01a1a7718e942247250309",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1238,7 +1238,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1261,8 +1261,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "8f396788ee3270ab21cf93d2c8fb2ecd45565995fac80bb99a07ec70d8791fc9",
+      "cell_id": "tcga_luad__os__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "b4a659fa81569fda24892bdc935df91691cc280b88d048f8035e8b9edb15ca6f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1277,7 +1277,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1300,8 +1300,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "011e1a55e0e42f26d575fa76a0b5bcca3c2fc4af1502b4053054b7139c46ac87",
+      "cell_id": "tcga_luad__os__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "e14f8f88b6c0e2a8d5f33292869ea3ea9c05ef0afaf5c5c6763773cc4e1d4e95",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1316,7 +1316,7 @@
         "arm": "dtfd",
         "dataset": "tcga_luad",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1339,8 +1339,8 @@
         "mil_model": "titan",
         "task": "os"
       },
-      "cell_id": "tcga_luad__os__titan__titan__s42__preprint-v8",
-      "cell_sha256": "6aee855e0d2cbbc82969d0342a919b38f5d8d641096badf6826e970477600c1f",
+      "cell_id": "tcga_luad__os__titan__titan__s42__preprint-v9",
+      "cell_sha256": "b8b92752bfb30a72a35ff324aac417b6ed0c9b5ae5f77a8bb58c5c5bdd1baa66",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_luad --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1355,7 +1355,7 @@
         "arm": "titan",
         "dataset": "tcga_luad",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1378,8 +1378,8 @@
         "mil_model": "clam mb",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "5190b7bce429e38aafaf7e3ca3ab5b02bf4bcaffdf3c5a173e6e8ff7aa8016fd",
+      "cell_id": "tcga_lgg__idh1__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "36bc3179eb22761701f2dada324de92da3bfe01c46aa144b9c5c190e2ac9f188",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1394,7 +1394,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1417,8 +1417,8 @@
         "mil_model": "clam mb",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "1b57c73b45f4b1193c76b278f67971e32bf9d5f7bca1774e9d1e22053b92ea19",
+      "cell_id": "tcga_lgg__idh1__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "662289ebfdbe9a00d83b283e41fea254468bb64de98eea52ab6c39a4d34565b3",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1433,7 +1433,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1456,8 +1456,8 @@
         "mil_model": "clam mb",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "1c394887b35b8138843ef8a70251873eac17f078cc4f9f09d7e2a1b432e224ea",
+      "cell_id": "tcga_lgg__idh1__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "0eb94fc5d501a6db2ee1429f3ce57385b6505ee830b3122093d65dda081881ad",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1472,7 +1472,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1495,8 +1495,8 @@
         "mil_model": "simple mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "5fae0e42351d5feb0c91958d4a06557e2726d9c4cce845c66cd5366aadb45a14",
+      "cell_id": "tcga_lgg__idh1__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "5de158b59c199011a79887f5df0efac1438e3c2b5a48f0faf088f3c572c95458",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1511,7 +1511,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1534,8 +1534,8 @@
         "mil_model": "simple mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "53be0050e4fda85c73c96091ffc4761e827db82767c4f18507a8ef3a0a835481",
+      "cell_id": "tcga_lgg__idh1__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "85be83c80d44143f9a8208f0eeaf52732c7eddc89d4a4a245a0df4e48c34be05",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1550,7 +1550,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1573,8 +1573,8 @@
         "mil_model": "simple mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "cb0d587bd834419833c6864c9feb4304321a87430600060239491463a423171d",
+      "cell_id": "tcga_lgg__idh1__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "07b8cedf65b77eda51ca4b3dc1a36703f14b5f77554396b1e935533005805a64",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1589,7 +1589,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1612,8 +1612,8 @@
         "mil_model": "abmil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "034687e73cd3b4d78b5359e9f7918d11f5f2d26e98cb15c9a36bd56441a8c05e",
+      "cell_id": "tcga_lgg__idh1__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "a495726af7dc23a2082da632f008899576e3805fe232f391320727490c4e650f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1628,7 +1628,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1651,8 +1651,8 @@
         "mil_model": "abmil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "0166a9400530c935852ef3ef05bf1d8bfd65ffc820c5847202fed208cadf8d08",
+      "cell_id": "tcga_lgg__idh1__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "9f2792ee5d5ca0e9fcd54fc0343fbb95fdee864bd20b01354f56a04beb485e3e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1667,7 +1667,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1690,8 +1690,8 @@
         "mil_model": "abmil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "f637158734f74b87766e43cd7515f2a27e9920c6e4024dcb9dc5eba578e3100a",
+      "cell_id": "tcga_lgg__idh1__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "748e34bbdf1ef4b31556bb7c2f5ac7de80bc1e7dfce942e7b679876a9537e03b",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1706,7 +1706,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1729,8 +1729,8 @@
         "mil_model": "dtfd mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "ebaf82e6c9382e446ab225ba8f6ee3a844fa52d9cf44b0d08bc951815b4d5993",
+      "cell_id": "tcga_lgg__idh1__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "26215a3f93f4a9a87aa61a160d93208a8237205d52181bc6b73c269e04cb0d4f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1745,7 +1745,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1768,8 +1768,8 @@
         "mil_model": "dtfd mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "e390c79885a86ba2d221c63b6ea090a42afa4f306e2f18a515b7653842ad8b9e",
+      "cell_id": "tcga_lgg__idh1__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "54d1836cb046769a6d2b2a12d2cdadb6405bb51a39b5e5d2c0f0f5d78bcb9c99",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1784,7 +1784,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1807,8 +1807,8 @@
         "mil_model": "dtfd mil",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "ebfa709fc6f0d07ea852596a8fd0822560172841795c1e8ffe4519f3c6b926f6",
+      "cell_id": "tcga_lgg__idh1__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "bf0f8855a8aba8ae9dbb767ba00ad624fdab9876bedc39f81e73d38f98049eca",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1823,7 +1823,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1846,8 +1846,8 @@
         "mil_model": "titan",
         "task": "idh1"
       },
-      "cell_id": "tcga_lgg__idh1__titan__titan__s42__preprint-v8",
-      "cell_sha256": "fcbd824ed9d011527dace24bc1a280877ef734a7fe8c58868572e0111667cc62",
+      "cell_id": "tcga_lgg__idh1__titan__titan__s42__preprint-v9",
+      "cell_sha256": "ba35b58889d8dfff57ac13e5271b0ee832b82e277aedd1e7e1264cc613ec911a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task idh1 --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -1862,7 +1862,7 @@
         "arm": "titan",
         "dataset": "tcga_lgg",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "idh1"
       },
@@ -1885,8 +1885,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "d1cf1e35f74778ca5bbc4d6b4fad2b10928d82aefe68ebcc145963162bbcdcf4",
+      "cell_id": "tcga_lgg__os__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "35e7910630140dbd63082daac801c12a4dc1f8f0548b7798eff0937293c6fbd2",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1901,7 +1901,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1924,8 +1924,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "e71d625d1b0a28fd1303d2005ac0705ac32893306a1143df2b99505f1ad7f844",
+      "cell_id": "tcga_lgg__os__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "d28501269b6adc3db5a6d9ea65357a0789b7412c2438eff354dedca97f5fa232",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1940,7 +1940,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -1963,8 +1963,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "cc1ad0ef526c3ca602801b6013faaf180bef928e81931557e62c4e62e094f79b",
+      "cell_id": "tcga_lgg__os__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "5da1f569a4583a6836c2b6b43ad2268869b7185412e26559d79ad20cac404e92",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -1979,7 +1979,7 @@
         "arm": "clam",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2002,8 +2002,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "456d302d5ecd6bde5a07d3b7ed58c90f75b84579d2420661e2527836c622f94a",
+      "cell_id": "tcga_lgg__os__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "1ab91e0d4b612d3c0a3345fe7ae60ae94c74b89ee1080b3151a6e24413f57c67",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2018,7 +2018,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2041,8 +2041,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "d194a9a3fa824f75bd018f2637588b0cbb900f9a1c72d18bc78fa53200079923",
+      "cell_id": "tcga_lgg__os__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "353fec97e7d275fc95cb205de71415a25080a4c168727c18b650f4935345e315",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2057,7 +2057,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2080,8 +2080,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "328b233e0f2c1931538daee47510e44a80cac442d79edd91f0c44f584e369969",
+      "cell_id": "tcga_lgg__os__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "4b2317732f0040b1f91b11c4d18168c5285147386c1f3b8eb0ba55642683764f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2096,7 +2096,7 @@
         "arm": "nnmil",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2119,8 +2119,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "55a20810ca434d68e53486f9b6c1c11f88df395f1db6d9c5adf769120805aefb",
+      "cell_id": "tcga_lgg__os__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "7f0f19169ccedefca0c499ef233b7e2ce4406a39efb59de02d434fc3f00bd1fe",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2135,7 +2135,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2158,8 +2158,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "a199e6bb837af18f36af21f033f4fa51fd726214d4b1c1d7bbdff2ab9276a45b",
+      "cell_id": "tcga_lgg__os__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "3679b41218ad48b461e313b7bc8f3be37bf2cdcfca9b16a8899ec1643321da78",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2174,7 +2174,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2197,8 +2197,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "1a354062ef68b2ce12fc7638a2da81c71860c3c43fcea48d1efe7a362ecafe79",
+      "cell_id": "tcga_lgg__os__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "38700bed2b1c2aad47970d1a1ff18e559a59b57f981438486c1ac4dfd4e18671",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2213,7 +2213,7 @@
         "arm": "abmil",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2236,8 +2236,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "194be5f84435382529198910c9d502ec92afa2b2abf30ba58df672d4eaee43f1",
+      "cell_id": "tcga_lgg__os__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "c1d7e3b332a0b853d1d9ecbef2a9e123072de0b84ccc326470dad25cd6a6d6d8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2252,7 +2252,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2275,8 +2275,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "f5b703bd40c4644a36b8129fa760c578899f56e471056ca8a458dad635cef951",
+      "cell_id": "tcga_lgg__os__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "dfe863b52c2d42a85136c0c0e8c356ea8caa77d8983b3626d81a9e1407be022f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2291,7 +2291,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2314,8 +2314,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "1250692ded720cb1e8ef50dfbdd98bb0bc7cd2451e7a1264ecf36d372ba91b5e",
+      "cell_id": "tcga_lgg__os__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "1daeb01f895ad21c8f0594e4800cf6b0aaa5e17394c6a426df8ecf53b6e7f862",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2330,7 +2330,7 @@
         "arm": "dtfd",
         "dataset": "tcga_lgg",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2353,8 +2353,8 @@
         "mil_model": "titan",
         "task": "os"
       },
-      "cell_id": "tcga_lgg__os__titan__titan__s42__preprint-v8",
-      "cell_sha256": "1195291df5fae752aba862070649b6683a9d17d53490fd9fab32ce81cb07c481",
+      "cell_id": "tcga_lgg__os__titan__titan__s42__preprint-v9",
+      "cell_sha256": "84480ac53019dee478669bdf9975a6c9dc247ebebc638ddcfe5b5b770d7cf765",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_lgg --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2369,7 +2369,7 @@
         "arm": "titan",
         "dataset": "tcga_lgg",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2392,8 +2392,8 @@
         "mil_model": "clam mb",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "b33e79c2c7100686d64ee05494d724dd80caee2da2ab0ab70428f36c1e4cb38b",
+      "cell_id": "cptac_gbm__tp53__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "21e6838523004a6d463f1c751217f7551d1d8c4001f2977fab159fb33808e3e3",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2408,7 +2408,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2431,8 +2431,8 @@
         "mil_model": "clam mb",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "36f7b6117bbbd0ddea91f5e19cc330036e94aea3547503094ec5b86fe9320433",
+      "cell_id": "cptac_gbm__tp53__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "32e02889f0a0ab18eea7733f5c6bec3ad66323460935664ae47c469c6d39b26a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2447,7 +2447,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2470,8 +2470,8 @@
         "mil_model": "clam mb",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "c0a1c0b1ebc64440b665ffb4f552ca7e399ff8399744ec4b21f049cf146a48ab",
+      "cell_id": "cptac_gbm__tp53__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "346530eb464efd8aaf5cee5c77df8a8996e2b1ac6fd92b713864a71bef1e29b3",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2486,7 +2486,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2509,8 +2509,8 @@
         "mil_model": "simple mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "5dca452f9c7acb7f3cce7a1848da51724d04fefe52b021537015741188f61048",
+      "cell_id": "cptac_gbm__tp53__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "3768380cc407845cee276aa0e7d36053635f7b88fe8a0a63979c1d6d19ad417f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2525,7 +2525,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2548,8 +2548,8 @@
         "mil_model": "simple mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "d259421fb2e3f45be427ec52f58abbff3ad121bc5a14888a8e07967892c58283",
+      "cell_id": "cptac_gbm__tp53__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "48cf496169733328953b4b763dd926694083932f9ead58e07e484482924fe901",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2564,7 +2564,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2587,8 +2587,8 @@
         "mil_model": "simple mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "b6ca18200fd82ce27d8504e983eeac89cc01db078fdb7a4ae4c1df9442c29ffa",
+      "cell_id": "cptac_gbm__tp53__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "342f4b9d45a899221694157e9b7a0e352063e2781c74ca1b9a0b740b547bb88b",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2603,7 +2603,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2626,8 +2626,8 @@
         "mil_model": "abmil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "5b543d1c6d12486e671a17248f1378bb8c11ec7eab85a3bef185a0eabece1c48",
+      "cell_id": "cptac_gbm__tp53__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "9b1029bbc8ab98e72cb423a2bf7b3dd68e7aaba6ac2a810bd9f3cb9192e6f5ad",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2642,7 +2642,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2665,8 +2665,8 @@
         "mil_model": "abmil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "a9828a03c06053e5710ef013779b22a0d8067cef3fba1264f7175014f37ab2b3",
+      "cell_id": "cptac_gbm__tp53__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "85b9fedb7bfe0bb51e81f8bdb1b02b3ad307813331422f5282711d422b1b9183",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2681,7 +2681,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2704,8 +2704,8 @@
         "mil_model": "abmil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "965c7d42a221edfd4377e9dcfc93260dad6a8a8907171029ab9da621244935f6",
+      "cell_id": "cptac_gbm__tp53__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "1e8bae4029aef15410153abed9673b1ae5ec4b46cc94376a82b8c53106d131f2",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2720,7 +2720,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2743,8 +2743,8 @@
         "mil_model": "dtfd mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "259365fe45e15c84da31b0a468241738b422fc5b96f0d23d597cc166073a9729",
+      "cell_id": "cptac_gbm__tp53__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "a1e21649867497da806f0b03bb8f2f50b900338427e202e017cab6c787948303",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2759,7 +2759,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2782,8 +2782,8 @@
         "mil_model": "dtfd mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "2464ed2a35869b2c473574ce8482d9b755cba309d16853ed9f0c17bff44e13cc",
+      "cell_id": "cptac_gbm__tp53__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "ed4191d5c3de43cb323c7bfd7d07562034c208e1d015bc32234bf26bb3d298bb",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2798,7 +2798,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2821,8 +2821,8 @@
         "mil_model": "dtfd mil",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "808ee27961b0d3d32b20fae5823a7762d9f998950ca309a985cc87ffdc78c0bb",
+      "cell_id": "cptac_gbm__tp53__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "c150b14e7d2c2f7f406d54ea7a24ee64d5954bb1e14e4ef5a4ba8dfdda105a2d",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2837,7 +2837,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2860,8 +2860,8 @@
         "mil_model": "titan",
         "task": "tp53"
       },
-      "cell_id": "cptac_gbm__tp53__titan__titan__s42__preprint-v8",
-      "cell_sha256": "996f288301e8adce22a557b448b49e739b3365288686a1a0c7d87fd67b9a1589",
+      "cell_id": "cptac_gbm__tp53__titan__titan__s42__preprint-v9",
+      "cell_sha256": "ee2ee9ae7431d2b40a9e9574f45eb89ec1ecda25a1521ac41f4ada21d2f2abd8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task tp53 --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -2876,7 +2876,7 @@
         "arm": "titan",
         "dataset": "cptac_gbm",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "tp53"
       },
@@ -2899,8 +2899,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "6f6a195af0d092a2926fc93309aac23e369716cd268f00ef7e71e00019254383",
+      "cell_id": "cptac_gbm__os__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "5e4221934167053f60ecddfae76b2b8f35ff88085403053b0de3fc0f877e97e2",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2915,7 +2915,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2938,8 +2938,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "cee5ceaf0e3cf44420022d5c205d207734a558a7b8df647a8f5a4d031b2ae935",
+      "cell_id": "cptac_gbm__os__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "5b6f47b4d84a619efa281a782f209ec4e309db4a459f5566a56a3e5c5ce07931",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2954,7 +2954,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -2977,8 +2977,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "4bb042acf4b0af48f05c25da6e78862abbf66026ae86432762a06908a54abde4",
+      "cell_id": "cptac_gbm__os__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "ed08aa777e6a830e3b3560c9ad323854b24096e137823d9347dd78b3b758d02e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -2993,7 +2993,7 @@
         "arm": "clam",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3016,8 +3016,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "b73345c6a4cd430776bf034ffb410c3b3e652e8d33ed79105fc85564854a38d8",
+      "cell_id": "cptac_gbm__os__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "de7e5d934debcb166901c78cd2dfef7a9de315a3d1e40e2be28e31df2110cb6a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3032,7 +3032,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3055,8 +3055,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "ea244f14fe014de00268dc15ef2b638ced8db197578399e6560f57cd93668bc8",
+      "cell_id": "cptac_gbm__os__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "6a51ef338207b5c677b241dc4260be1137c20638d9689091385fd02785599a79",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3071,7 +3071,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3094,8 +3094,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "6d11ff33059ba8d5437b75f45c78ecd564cb92f93e1066f26fce696f48fcf353",
+      "cell_id": "cptac_gbm__os__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "0152b1ee4206b189f46133929836f6cd4bcd86477346b2393ebad5fbab8f71a8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3110,7 +3110,7 @@
         "arm": "nnmil",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3133,8 +3133,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "7296919c96f56f4e25d23d5e961ff71ba8f0661776c001b889356cd09b22b48c",
+      "cell_id": "cptac_gbm__os__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "8a57930b1d79dcc18f5430ef61f44175ed48158858412c3c581124358a723886",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3149,7 +3149,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3172,8 +3172,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "a992969d5dc3212586f984a67ffed8cac5ffc2e38f452d168cae8e09f64a829a",
+      "cell_id": "cptac_gbm__os__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "67f1509f76dbf2ca239abda8fcf1653c124d4679eaaadb731df1a03baaefc36b",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3188,7 +3188,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3211,8 +3211,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "10509edfad97a7e397d4898fed06e713a9694cf89db9a5af514c331ea00d40b9",
+      "cell_id": "cptac_gbm__os__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "bd9f895016974529b61957b769b0db4f6930685e932602b49edc41a56472f152",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3227,7 +3227,7 @@
         "arm": "abmil",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3250,8 +3250,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "79a061609ce47bef18f53e7d7ccb58e66e18850e05e476b216b1bb5d058cf69f",
+      "cell_id": "cptac_gbm__os__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "cbab45e48bf1799e505c8ab3ebce9c2c64a2770ab67f04a6cf9504a3c5086de5",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3266,7 +3266,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3289,8 +3289,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "959c9a49ac6b5cbdbe4b0b2648337f876fa021a896d29116e79b784411b55227",
+      "cell_id": "cptac_gbm__os__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "18da6af5793a125424d7f628e1342af2445096c20103dc430b8f451fe0d330ce",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3305,7 +3305,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3328,8 +3328,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "e17bb658dadac36092dd46c865c4298a88ec7cbc3bb7aa90ca4c16badbe3d4cc",
+      "cell_id": "cptac_gbm__os__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "2c88394a10c36abed443e128907826db8c9fc566b816d0cbfab6d57ab3e3aaa8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3344,7 +3344,7 @@
         "arm": "dtfd",
         "dataset": "cptac_gbm",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3367,8 +3367,8 @@
         "mil_model": "titan",
         "task": "os"
       },
-      "cell_id": "cptac_gbm__os__titan__titan__s42__preprint-v8",
-      "cell_sha256": "d9ecceeedd15bf8ef410c92e508113ca3d669b0f2d1859cbf7c34ede72f53169",
+      "cell_id": "cptac_gbm__os__titan__titan__s42__preprint-v9",
+      "cell_sha256": "dbd0b51c818b8dc0dd5d6ce811392840525e5f55f9fa9574d2e6dedd7f8af288",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_gbm --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3383,7 +3383,7 @@
         "arm": "titan",
         "dataset": "cptac_gbm",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3406,8 +3406,8 @@
         "mil_model": "clam mb",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "b9f1e85fc4d9b5a6550c6d65dfe9f181399c818ffc2f39fd563d2d2aa27fd732",
+      "cell_id": "cptac_pdac__immune_class__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "3a6e844af81bf0b7505e3fd4e825bd7f794c470293aaebf40eea8590da47c4b1",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3422,7 +3422,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3445,8 +3445,8 @@
         "mil_model": "clam mb",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "dd3c2db58ac9eb8494d51356a2bdd0f4841d30142bf36cfb253757a4bb55168d",
+      "cell_id": "cptac_pdac__immune_class__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "a114c9e7458883f8a7ba0b062406a2f0206c392688056c6c0cf427c86260a2ea",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3461,7 +3461,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3484,8 +3484,8 @@
         "mil_model": "clam mb",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "2120bd0763344d503015b83398163c67967d97eeb0d254f08c65503ceac31db4",
+      "cell_id": "cptac_pdac__immune_class__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "302a0c9779b4d135f133f3e1c5b6aad442b4dad7782d04d06fc798fd954aec46",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3500,7 +3500,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3523,8 +3523,8 @@
         "mil_model": "simple mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "ec47c5c56131e31f1e8a78ec02c91b6e6ae12c7c2a4357a069ca235eec93ef1b",
+      "cell_id": "cptac_pdac__immune_class__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "f3c0391bdacc2400b4e6bc1d09335e2a42b86b56224e82ff97dd27440eb5de8f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3539,7 +3539,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3562,8 +3562,8 @@
         "mil_model": "simple mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "dbdf415bca51f6315c920a652015ea1fac5d1c3306b310626683f445054cb016",
+      "cell_id": "cptac_pdac__immune_class__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "71be29afb4217405ec7c6e222cacfdcd1249c457a4deeec10764e5d4145dc2f7",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3578,7 +3578,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3601,8 +3601,8 @@
         "mil_model": "simple mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "ff789294cfdf880c1b026b10ef82b137e75536ec5fb3fb819e66973109c9f14c",
+      "cell_id": "cptac_pdac__immune_class__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "4a9d6c5d00ced85e80ae7f3ff12798d974668feaba217f7da33a1ff7d5c2a367",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3617,7 +3617,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3640,8 +3640,8 @@
         "mil_model": "abmil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "80e887cb5ae5a24410fe432e736c823be9e5d04f69ce3b8d26e44f2fd8814bc9",
+      "cell_id": "cptac_pdac__immune_class__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "f8b7f6fcc637158d570eb0d68c3db2deff2526d2961cba757f0a771893e0ac05",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3656,7 +3656,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3679,8 +3679,8 @@
         "mil_model": "abmil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "d79a4de71e2a5174d7e10c0288c993dcaa4a0b4b08e19f33df6b6151be24d14e",
+      "cell_id": "cptac_pdac__immune_class__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "84bea77ac3322932921b22478b2b2757624a010bd7703cdc8a669326d4d7ed5e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3695,7 +3695,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3718,8 +3718,8 @@
         "mil_model": "abmil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "0de88b86761a22c9dd855047dae280a07d59b727572f6b105b374c39e1fbfeea",
+      "cell_id": "cptac_pdac__immune_class__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "15a35030d5c4144a682a67a93f3a3f353668b8b6105ec2706d142fd44a98343e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3734,7 +3734,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3757,8 +3757,8 @@
         "mil_model": "dtfd mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "7d546ca11c79e89b31e2b516fcd7754676dc947fc87541df5028b11f6f954fee",
+      "cell_id": "cptac_pdac__immune_class__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "9fcaa7f7ca149d9c4c33dcf4f04763d84f21eb2c3d1c9b2b1c2c7182f12f1e66",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3773,7 +3773,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3796,8 +3796,8 @@
         "mil_model": "dtfd mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "dd78ca7dd1867c95ddc70136576e2e55b83e8e15089f4ed5415ae26cdef52bb1",
+      "cell_id": "cptac_pdac__immune_class__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "6259a02d8806df7dfc8c39aa5136942e3ac115393fd36c2af8bbd1adef601fb6",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3812,7 +3812,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3835,8 +3835,8 @@
         "mil_model": "dtfd mil",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "34c479e8212c3a234e1f9796e37c6f4324026f7c5cab9bc83130d2921dcf20a9",
+      "cell_id": "cptac_pdac__immune_class__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "3caa000b7ba83ba4dec5de6252fbb4b9af9df92c59f1dc7aa888c896d7001ce2",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3851,7 +3851,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3874,8 +3874,8 @@
         "mil_model": "titan",
         "task": "immune_class"
       },
-      "cell_id": "cptac_pdac__immune_class__titan__titan__s42__preprint-v8",
-      "cell_sha256": "c23c18719ad1e875eb42e9ffcb66ff06403396fb3663a0c8d0578bbacf6955bb",
+      "cell_id": "cptac_pdac__immune_class__titan__titan__s42__preprint-v9",
+      "cell_sha256": "be971aa7213cfdf0068e0df321cae2afba8aa68f9d7379c120d9a44b94947c0f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task immune_class --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -3890,7 +3890,7 @@
         "arm": "titan",
         "dataset": "cptac_pdac",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "immune_class"
       },
@@ -3913,8 +3913,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "b185944e20a139d25965f335e159a2a265299bee1b15e4e1c87cfb87b27e868b",
+      "cell_id": "cptac_pdac__os__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "242f62542c8db810a23f59a0abc62818aa073a52c82f602d4ebf1bf6279651ac",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3929,7 +3929,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3952,8 +3952,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "a3ef7a75fd214060b07b12a3817ee64c2cf2ccbfbe54f38a99514e633d36869b",
+      "cell_id": "cptac_pdac__os__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "da73256c573999c5c9ccda58140711e7b2dd3cb6e1b5479e3027a973132ebdde",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -3968,7 +3968,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -3991,8 +3991,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "f1abd13e666d6560e62f7ccde3832971ebdd2c789a5606b2a53faf31cf4ac4b8",
+      "cell_id": "cptac_pdac__os__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "e49a7936daff8589a420e6eebc68c568d3ce792acae1b8fb121bc0263902a28a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4007,7 +4007,7 @@
         "arm": "clam",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4030,8 +4030,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "0554e679af87cc3fce46a03ed6aea0f94c2105f78ac1c7e6349fca6c4489ee55",
+      "cell_id": "cptac_pdac__os__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "c397afa2f07c5ddb85e0e899226b4f806f3ff1d1fa6b433412ec1eb2ea10b571",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4046,7 +4046,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4069,8 +4069,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "e4352631004b163aec505c87f3cb6e2ad6f6beaf0bc021f5fb3d40b098becffa",
+      "cell_id": "cptac_pdac__os__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "b42d49069e514d94573100288ecd86442a6f4fd0cf446e7b0877b4ad67988adf",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4085,7 +4085,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4108,8 +4108,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "b7367375806d8fe3c83fe56edd5a7c8ccce1b0218209406a687363aa283e3b9d",
+      "cell_id": "cptac_pdac__os__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "63ea139d255daa8c3b24cf7b3e073363ee0c910aa6c9f60dd059cf22ec656b6a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4124,7 +4124,7 @@
         "arm": "nnmil",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4147,8 +4147,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "56c75bc51fb71355ca5759f6c75a85925b19878544abc8eb8cc2351d5ffc0f7c",
+      "cell_id": "cptac_pdac__os__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "a474bad130402e321c402aa42467d5f46ca0d8719d65cf70c3d2dfd70b0bf219",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4163,7 +4163,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4186,8 +4186,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "e67d74b9e544a0f5b486eabc0109027b8601298d468a79404e5e29ccfbc0e27d",
+      "cell_id": "cptac_pdac__os__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "4c47378c44291f3a58c626fbb6463b46f71eb749013a78068f6c6bfb83272157",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4202,7 +4202,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4225,8 +4225,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "575975c465ce2901ac8d40b375911c4cfb6e1c0d56562e22936af746928ea5af",
+      "cell_id": "cptac_pdac__os__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "43d135d67cf172f1e041e44d67f1b45ce889b069cc116ef0eb81e0e02fefaa6a",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4241,7 +4241,7 @@
         "arm": "abmil",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4264,8 +4264,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "6f3cb4d7bb5d2282428a35e4f2e8e49f22b544d0f747ead28ab00c177ee71ab3",
+      "cell_id": "cptac_pdac__os__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "23bfb1667e8cfd3864d5c6b551e666fbc188512f2b6324c9ebf3688236fd20ce",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4280,7 +4280,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4303,8 +4303,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "c466f8ace4da9ba72bf9d9378cb3185a9b97adf411038d197f21e9b4a9e7986e",
+      "cell_id": "cptac_pdac__os__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "da13f38a952261f6125aacc65f9c389c52811f31707a296abe92640d4b214daf",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4319,7 +4319,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4342,8 +4342,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "67c5da8eb1a7849637db818e143d5f1a6f62085225a2dba3a37b5be9134a3426",
+      "cell_id": "cptac_pdac__os__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "40f09ed646e40adabf40a9f48b8c71cb93256d01140cd7e03d87f65061c4fefc",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4358,7 +4358,7 @@
         "arm": "dtfd",
         "dataset": "cptac_pdac",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4381,8 +4381,8 @@
         "mil_model": "titan",
         "task": "os"
       },
-      "cell_id": "cptac_pdac__os__titan__titan__s42__preprint-v8",
-      "cell_sha256": "50feec853edd941d73c16ea504c6f37b27e4c7554f04293fdf446968e339baeb",
+      "cell_id": "cptac_pdac__os__titan__titan__s42__preprint-v9",
+      "cell_sha256": "5157a0d10acc02180e71c0cf72da70a325450b331622353c4523566951156ee9",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset cptac_pdac --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -4397,7 +4397,7 @@
         "arm": "titan",
         "dataset": "cptac_pdac",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -4420,8 +4420,8 @@
         "mil_model": "clam mb",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "462afb6e6332e1a1f9e74e7f8c2df5ae3ef7861057ac53336a581c8f86afe33c",
+      "cell_id": "tcga_hnsc__grade__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "aeb45a16a83bda9316a005ebd079c1e15435f3cd864c0f9bbbeec7afc7747b1f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4468,7 +4468,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4491,8 +4491,8 @@
         "mil_model": "clam mb",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "7e36c7e1c11d5f6a0f55b76f4ea9f6e64f661098cb8507c0cd1e49dbaa0d19e6",
+      "cell_id": "tcga_hnsc__grade__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "5086ee4ba8cfe5c89aba6d4dd2f680ba53f78eccf5075a7f0d968ec5790d00ea",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4539,7 +4539,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4562,8 +4562,8 @@
         "mil_model": "clam mb",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "e144cfb4d21000b329a570da20731ee9995141b373eb869afe4133308b7ada3c",
+      "cell_id": "tcga_hnsc__grade__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "a20dc394faffc47c19d412e8f751987f362916203da42a5ae4feb443920de64c",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4610,7 +4610,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4633,8 +4633,8 @@
         "mil_model": "simple mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "2d6f8ed25aec8a460bf87e6c4d8976adb4120d4fa40e2bf9cfc095c51855b62d",
+      "cell_id": "tcga_hnsc__grade__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "1c9a38840880736f150fa6e2eafb8eaee6e9ab7aafe7489bd8af064dfa3dfbb1",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4681,7 +4681,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4704,8 +4704,8 @@
         "mil_model": "simple mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "195119a068ba995276ecf95ebeea0ea1fcb3fd547546f67f86112c50c4b4176e",
+      "cell_id": "tcga_hnsc__grade__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "1365ba4f36b3d6f56b867c72c5c62e1cf956279c0b9c48a44668097305f22274",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4752,7 +4752,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4775,8 +4775,8 @@
         "mil_model": "simple mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "5f5f1d44eb64dda06d2c133d0312aed8ddaca899dc47756bc9d0ec5390abed3d",
+      "cell_id": "tcga_hnsc__grade__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "3c97198ff607b24d95f354267f0073df1c81c9895d4a0ec3858d487a218bd4eb",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4823,7 +4823,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4846,8 +4846,8 @@
         "mil_model": "abmil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "ae2fe423a45246b1d1364323f15c40df4dd2d5c1361a19408923c6ca6613dd33",
+      "cell_id": "tcga_hnsc__grade__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "f93b120a0f9364dadbb4615cba4f419e678252bf44f29683fff38a53c8384421",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4894,7 +4894,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4917,8 +4917,8 @@
         "mil_model": "abmil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "0b19ade9b677e860d0f731d288d7400c2261de3374f3c41bff929d3eef89afbb",
+      "cell_id": "tcga_hnsc__grade__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "e527685f09e37385a086cee7a6508d2f1df7d63c8fb9de722d401e1245c8f23d",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -4965,7 +4965,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -4988,8 +4988,8 @@
         "mil_model": "abmil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "231ed7df0f9021897cc83ffe27e371cb26250f3ea890af6dc05c7888deb1c32c",
+      "cell_id": "tcga_hnsc__grade__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "2f7a3622302b9220c7cd2bab31e7203b939984ee0820d3915c654e894b6302a1",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -5036,7 +5036,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -5059,8 +5059,8 @@
         "mil_model": "dtfd mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "dfc8cd6cd5d31c13b8e8460e6612e40bbf17d054f3196a1c136bad437e260a8f",
+      "cell_id": "tcga_hnsc__grade__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "d83309b857a1d627ee8145932663aa31880d0e3e65edb0267db3050a9d5aa68e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -5107,7 +5107,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -5130,8 +5130,8 @@
         "mil_model": "dtfd mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "3a0dfa46972eb1578fe8070a38f48f8aeb73d99aa0dcc6274b0e99def2dae89f",
+      "cell_id": "tcga_hnsc__grade__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "de39790dc5d8b5aa4561c957d27d2fdd888335f538b521abee654852f2d5c058",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -5178,7 +5178,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -5201,8 +5201,8 @@
         "mil_model": "dtfd mil",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "a0663d86e893094d7b4a40cf74f64557e7e829f514ee72a9ff6b26e5d97c57fd",
+      "cell_id": "tcga_hnsc__grade__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "826ad6aaa7dbb9e25563143e951fdfd9957f2f1a75ef8f4c9f355220752180af",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -5249,7 +5249,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -5272,8 +5272,8 @@
         "mil_model": "titan",
         "task": "grade"
       },
-      "cell_id": "tcga_hnsc__grade__titan__titan__s42__preprint-v8",
-      "cell_sha256": "324f374e8a2274a69cdbab85c401aebfe26a62374e347fad2c6f54184cc98b40",
+      "cell_id": "tcga_hnsc__grade__titan__titan__s42__preprint-v9",
+      "cell_sha256": "1df4a026eefe24636b902ab70f9f51caf0d8e20736953b5f6a4ff12104d905ef",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task grade --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --no_wandb"
@@ -5320,7 +5320,7 @@
         "arm": "titan",
         "dataset": "tcga_hnsc",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "grade"
       },
@@ -5343,8 +5343,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__uni_v2__clam__s42__preprint-v8",
-      "cell_sha256": "36869e6ef6ff0d0a97ef485906965d04abd60cb38214c4e17bb4140ed0ce6888",
+      "cell_id": "tcga_hnsc__os__uni_v2__clam__s42__preprint-v9",
+      "cell_sha256": "3065e707d470f44dd96d613950c94b271138ba424161f5a83bdcff182c7a55ef",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5359,7 +5359,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5382,8 +5382,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__virchow2__clam__s42__preprint-v8",
-      "cell_sha256": "8da488b88dc4398b12ffaecd00ccbf7b618877681224db1988f382684163ca0f",
+      "cell_id": "tcga_hnsc__os__virchow2__clam__s42__preprint-v9",
+      "cell_sha256": "ab529c03910610e84c367fa73562e96e2f1bc782594498068a54d9fc27473d24",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5398,7 +5398,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5421,8 +5421,8 @@
         "mil_model": "clam mb",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__hoptimus1__clam__s42__preprint-v8",
-      "cell_sha256": "528ff8a57d343db13bbd1a7befdcea0aebf10d255de2b35c1b9b4b3844db9242",
+      "cell_id": "tcga_hnsc__os__hoptimus1__clam__s42__preprint-v9",
+      "cell_sha256": "e8d0c5f36bcf4ff5bae9afb9d7d1bc25789375bce91d64954c5530ff65dc5cb8",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model clam_mb --framework clam --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5437,7 +5437,7 @@
         "arm": "clam",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5460,8 +5460,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__uni_v2__nnmil__s42__preprint-v8",
-      "cell_sha256": "e2885d863a54557911ae57ebbb17c389a68d28ebe88b79bef2d01efadcfdb818",
+      "cell_id": "tcga_hnsc__os__uni_v2__nnmil__s42__preprint-v9",
+      "cell_sha256": "5e4cba8341ca1c3e8954030953085180ef1becfd9b62b24e682341c31959de1f",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5476,7 +5476,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5499,8 +5499,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__virchow2__nnmil__s42__preprint-v8",
-      "cell_sha256": "2002cbe6c29d37471ced61f8e78b2d6456119302c0d63d8beaa59e5a28043acf",
+      "cell_id": "tcga_hnsc__os__virchow2__nnmil__s42__preprint-v9",
+      "cell_sha256": "a01d35773ed610b45ea18cc6a04ef2109c2dc359fe32553fdbf722fa9ef1a888",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5515,7 +5515,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5538,8 +5538,8 @@
         "mil_model": "simple mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__hoptimus1__nnmil__s42__preprint-v8",
-      "cell_sha256": "84d9695ebe6ac541727a5635e02e73db0535a7dca22dafcb72e7a13a352f2ef3",
+      "cell_id": "tcga_hnsc__os__hoptimus1__nnmil__s42__preprint-v9",
+      "cell_sha256": "1334e0150b14d6884383ad1538472bee91e060b5d1bd32650a34206be73d7e68",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model simple_mil --framework nnmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5554,7 +5554,7 @@
         "arm": "nnmil",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5577,8 +5577,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__uni_v2__abmil__s42__preprint-v8",
-      "cell_sha256": "42b1a8aabf5bbcbd9bdba569a072106b8d37830faab7e1e023869de833c50fcd",
+      "cell_id": "tcga_hnsc__os__uni_v2__abmil__s42__preprint-v9",
+      "cell_sha256": "361947599885d07d53ddcd2cc8110c8d7f11dfb7115749e14263539a5f1ac14e",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5593,7 +5593,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5616,8 +5616,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__virchow2__abmil__s42__preprint-v8",
-      "cell_sha256": "7348682e63ff8c497dd97c3a1fdc7e4a79eaead03b5351548edfbfd0787f6cea",
+      "cell_id": "tcga_hnsc__os__virchow2__abmil__s42__preprint-v9",
+      "cell_sha256": "10c2a0580acf359534963ee93a07602e021f238fff2689d441051062a401f93b",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5632,7 +5632,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5655,8 +5655,8 @@
         "mil_model": "abmil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__hoptimus1__abmil__s42__preprint-v8",
-      "cell_sha256": "af921b2ba907c9130790106d13fa1d61a17535bb213e5d8834060af979cbbb59",
+      "cell_id": "tcga_hnsc__os__hoptimus1__abmil__s42__preprint-v9",
+      "cell_sha256": "e8974f83c2a4b285b4a57cc1e289324fad884297c545ca4610976c610c4fa176",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model abmil --framework abmil --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5671,7 +5671,7 @@
         "arm": "abmil",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5694,8 +5694,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__uni_v2__dtfd__s42__preprint-v8",
-      "cell_sha256": "ce04b61223d8cb73827cb1503e0e65121d47a4b5f61545e51f7342ff05e98876",
+      "cell_id": "tcga_hnsc__os__uni_v2__dtfd__s42__preprint-v9",
+      "cell_sha256": "043ecb3c5d68e330a8413f2e16385f5ad85107fbb24502436fd75a83933a21ca",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder uni_v2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5710,7 +5710,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "uni_v2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5733,8 +5733,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__virchow2__dtfd__s42__preprint-v8",
-      "cell_sha256": "ca4ca36542b02d9a662507176281ad0d17f21ce4a4094a6b34eb2a97d4723e55",
+      "cell_id": "tcga_hnsc__os__virchow2__dtfd__s42__preprint-v9",
+      "cell_sha256": "a984c264f361cd762b6b95edbaa8187b9fb7f3ea01f3796a927534609c4973f9",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder virchow2 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5749,7 +5749,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "virchow2",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5772,8 +5772,8 @@
         "mil_model": "dtfd mil",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__hoptimus1__dtfd__s42__preprint-v8",
-      "cell_sha256": "8c3791f9e83ff8cbde049e201fa0c245f1b593cff8bcba46e79c68bdcbd74c17",
+      "cell_id": "tcga_hnsc__os__hoptimus1__dtfd__s42__preprint-v9",
+      "cell_sha256": "de7cdab89dd3a333d4e24ccc5e18264ef8638b160e5c94488182dc1a9cb71b30",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder hoptimus1 --model dtfd_mil --framework dtfd --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5788,7 +5788,7 @@
         "arm": "dtfd",
         "dataset": "tcga_hnsc",
         "encoder": "hoptimus1",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5811,8 +5811,8 @@
         "mil_model": "titan",
         "task": "os"
       },
-      "cell_id": "tcga_hnsc__os__titan__titan__s42__preprint-v8",
-      "cell_sha256": "97f8343b46fc0188687c4083bd5537f02067bd8386c27eaa6801b49120caa57e",
+      "cell_id": "tcga_hnsc__os__titan__titan__s42__preprint-v9",
+      "cell_sha256": "06e300d2159944844d72d6a33273876785157f20b484107bdf3c4e7c5ead2573",
       "commands": {
         "baseline": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb",
         "discovery": "python benchmarks/scripts/run_experiment.py --dataset tcga_hnsc --task os --encoder titan --model titan --framework titan --strategy devcv --seed 42 --n_folds 5 --folds 0,1,2,3,4 --survival_loss nllsurv --no_wandb"
@@ -5827,7 +5827,7 @@
         "arm": "titan",
         "dataset": "tcga_hnsc",
         "encoder": "titan",
-        "protocol_version": "preprint-v8",
+        "protocol_version": "preprint-v9",
         "seed": 42,
         "task": "os"
       },
@@ -5940,7 +5940,7 @@
       "numLayer_Res",
       "hidden_dim"
     ],
-    "protocol_version": "preprint-v8",
+    "protocol_version": "preprint-v9",
     "se_multiplier": 1.0,
     "seed": 42,
     "split_folds": 5,
@@ -5968,7 +5968,6 @@
       ]
     },
     "winner_selection": {
-      "floor": 0.01,
       "folds": [
         0,
         1,
@@ -5978,8 +5977,7 @@
       ],
       "metric_source": "validation",
       "pool": "unique-complete-discovery-candidates",
-      "rule": "sidak-max-lift",
-      "se_multiplier": 2.93,
+      "rule": "val-best",
       "statistic": "paired-fold-lift-over-baseline"
     }
   },

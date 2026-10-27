@@ -1,12 +1,12 @@
 {
   "purpose": "rehearsal",
-  "note": "aihub protocol-v8 confirmation round (Leo 2026-10-22): the five TCGA-LUAD KRAS cells (H-optimus-1 with CLAM, nnMIL, ABMIL and DTFD-MIL, plus TITAN), the cells of the v4 to v7 KRAS trials, rerun under v8 so the trials compare cell for cell. They are split into three sets so that each of aihub's three RTX 6000 Ada GPUs runs one chain of run_discovery_chain.sh. Every baseline is trained on the RTX, the GPU type reproduction_policy.json declares for these sets. Each set is frozen and certified on its own; its results never enter the final experiment, which runs on fir only.",
+  "note": "aihub protocol-v9 round 4 (Leo 2026-10-27): the five TCGA-LUAD KRAS cells (H-optimus-1 with CLAM, nnMIL, ABMIL and DTFD-MIL, plus TITAN), the cells of the v4 to v8 KRAS trials, rerun under v9 so the trials compare cell for cell. They are split into three sets so that each of aihub's three RTX 6000 Ada GPUs runs one chain of run_discovery_chain.sh. Every baseline is trained on the RTX, the GPU type reproduction_policy.json declares for these sets. Each set is frozen and certified on its own; its results never enter the final experiment, which runs on fir only.",
   "cohorts": [
     "tcga_luad"
   ],
   "cells": 2,
   "cell_ids": [
-    "tcga_luad__kras__titan__titan__s42__preprint-v8",
-    "tcga_luad__kras__hoptimus1__clam__s42__preprint-v8"
+    "tcga_luad__kras__titan__titan__s42__preprint-v9",
+    "tcga_luad__kras__hoptimus1__clam__s42__preprint-v9"
   ]
 }
