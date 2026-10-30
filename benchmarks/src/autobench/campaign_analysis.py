@@ -15,7 +15,6 @@ from autobench.campaign import (
     ANALYSIS_PLAN_PATH,
     ATTEMPT_OUTCOME_CLASSES,
     CAMPAIGN_ID,
-    CERTIFICATION_PARTITIONS,
     CERTIFICATION_SOURCES,
     DISCOVERY_ATTEMPTS,
     ENCODERS,
@@ -187,20 +186,6 @@ def _primary_values(
                     f"{cell_id}.{aggregate_key}.{key} disagrees with its folds"
                 )
     return values[0], values[1]
-
-
-def _lift_by_partition(deltas: list[float]) -> dict[str, float]:
-    """The mean paired held-out delta of each certification partition, in
-    partition order; ``deltas`` follow CERTIFICATION_SOURCES."""
-    by_partition: dict[str, list[float]] = {
-        partition: [] for partition in CERTIFICATION_PARTITIONS
-    }
-    for (partition, _), delta in zip(CERTIFICATION_SOURCES, deltas, strict=True):
-        by_partition[partition].append(delta)
-    return {
-        partition: math.fsum(values) / len(values)
-        for partition, values in by_partition.items()
-    }
 
 
 def _average_ranks_desc(values: Mapping[str, float]) -> dict[str, float]:
@@ -728,10 +713,6 @@ def build_publication_report(
         )
         baseline_primary = math.fsum(baseline_folds) / len(baseline_folds)
         winner_primary = math.fsum(winner_folds) / len(winner_folds)
-        paired_deltas = [
-            winner - baseline
-            for baseline, winner in zip(baseline_folds, winner_folds, strict=True)
-        ]
         cells.append({
             "cell_id": cell_id,
             "dataset": cell["dataset"],
@@ -746,15 +727,16 @@ def build_publication_report(
             "winner_kind": (bundle.get("winner") or {}).get("kind"),
             "baseline_primary_folds": baseline_folds,
             "winner_primary_folds": winner_folds,
-            "paired_primary_deltas": paired_deltas,
+            "paired_primary_deltas": [
+                winner - baseline
+                for baseline, winner in zip(baseline_folds, winner_folds, strict=True)
+            ],
             "baseline_primary": baseline_primary,
             "winner_primary": winner_primary,
             "selected_validation_lift": (
                 bundle["validation_mean"] - bundle["baseline"]["validation_mean"]
             ),
-            "rescored_validation_lift": bundle["rescore_validation_lift"],
             "primary_lift": winner_primary - baseline_primary,
-            "primary_lift_by_partition": _lift_by_partition(paired_deltas),
             "bundle_sha256": recorded_bundle_hash,
             "agent_usage": agent_usage,
             "search_process": search_process,

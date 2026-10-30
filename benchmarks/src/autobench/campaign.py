@@ -32,8 +32,8 @@ from automil.cells.state import make_cell_id, normalize_mil_model
 #: deliberately does NOT move with the schema: it is the same 130-cell
 #: campaign, and every cell id and hash already moves with PROTOCOL_VERSION.
 SCHEMA_VERSION = 8
-CAMPAIGN_ID = "automil-preprint-130-v9"
-PROTOCOL_VERSION = "preprint-v9"
+CAMPAIGN_ID = "automil-preprint-130-v10"
+PROTOCOL_VERSION = "preprint-v10"
 #: Every cell trains on the ``devcv`` folds: five-fold cross-validation inside
 #: the development part of standard fold 0, all tested on its test slides
 #: (autobench.pipeline.splits). No test slide is ever a validation slide.
@@ -80,11 +80,9 @@ TILE_ARMS = (
     ("dtfd", "dtfd_models"),
 )
 CERTIFICATION_FOLDS = (0, 1, 2, 3, 4)
-#: The winner and the baseline are trained again on these two fresh cuts of the
-#: same development slides (autobench.pipeline.splits.DEVCV_PARTITION_SEEDS),
-#: so certification reads three partitions of five folds, 15 fold models each.
-RESCORE_STRATEGIES = ("devcv_r1", "devcv_r2")
-CERTIFICATION_PARTITIONS = (SPLIT_STRATEGY, *RESCORE_STRATEGIES)
+#: Certification reads the five devcv fold models the search trained, for the
+#: winner and the baseline alike; nothing is trained again.
+CERTIFICATION_PARTITIONS = (SPLIT_STRATEGY,)
 CERTIFICATION_SOURCES = tuple(
     (partition, fold)
     for partition in CERTIFICATION_PARTITIONS
@@ -358,16 +356,6 @@ PROTOCOL = {
         "statistic": "paired-fold-lift-over-baseline",
         "rule": "val-best",
         "folds": list(CERTIFICATION_FOLDS),
-    },
-    # v7: after the agent session the deployed attempt and the baseline are
-    # trained again on two fresh partitions of the development slides; the
-    # re-score records validation only, and certification reads all fifteen
-    # fold models of each.
-    "winner_rescore": {
-        "after": "agent-session",
-        "candidates": ["winner", "baseline"],
-        "strategies": list(RESCORE_STRATEGIES),
-        "metric_source": "validation",
     },
     "certification": {
         "mode": "unseal-existing-held-out",

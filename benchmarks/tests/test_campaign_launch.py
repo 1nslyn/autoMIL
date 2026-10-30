@@ -73,7 +73,7 @@ def launch_host(tmp_path):
     """A fake repository with one materialized-enough cell, ready to launch."""
     repo_root = tmp_path / "repo"
     runtime_root = repo_root / "runtime"
-    cell_root = runtime_root / "dataset__task__enc__arm__s42__preprint-v9"
+    cell_root = runtime_root / "dataset__task__enc__arm__s42__preprint-v10"
     adir = cell_root / "automil"
     adir.mkdir(parents=True)
     (repo_root / "CLAUDE.md").write_text("# repo dev instructions\n")
@@ -216,12 +216,11 @@ def test_committed_policy_states_the_winner_rule_the_protocol_applies():
     for anchor in (
         "The cell deploys the attempt with the best validation score.",
         "when that lift is above zero",
-        "re-scores that attempt and the baseline on two fresh partitions of the "
-        "development slides",
-        "averages those fold models with the original five",
     ):
         assert anchor in text, f"proposal policy lost its {anchor!r} statement"
-    for stale in ("2.93", "best of 30", "discounts luck", "Sidak"):
+    for stale in (
+        "2.93", "best of 30", "discounts luck", "Sidak", "re-score", "fresh partitions",
+    ):
         assert stale not in text, f"proposal policy still states {stale!r}"
 
 

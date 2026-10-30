@@ -13,11 +13,9 @@ from autobench.campaign import (
     ACTIVE_ROSTER,
     AGENT_PROTOCOL_FILE,
     CAMPAIGN_ID,
-    CERTIFICATION_PARTITIONS,
     CERTIFICATION_SOURCES,
     DISCOVERY_ATTEMPTS,
     PROTOCOL_VERSION,
-    RESCORE_STRATEGIES,
     SPLIT_STRATEGY,
     STAGE_FOLDS,
     VALIDATION_SCHEMA_BY_FAMILY,
@@ -80,7 +78,7 @@ def _mean_metrics(folds: list[dict]) -> dict[str, float]:
 def _folds(task_family: str, primary: float) -> list[dict]:
     # Fold evidence in the family's exact held-out schema
     # (HELD_OUT_SCHEMA_BY_FAMILY); the family's primary key carries `value`.
-    # One row per certification source: folds 0..4 of every partition.
+    # One row per certification source: the five devcv folds.
     rows = []
     for index, (partition, fold) in enumerate(CERTIFICATION_SOURCES):
         value = primary + index / 1000
@@ -111,19 +109,7 @@ def _paired_deltas(baseline: list[dict], winner: list[dict]) -> list[dict]:
 
 
 def _lift_fields(baseline: list[dict], winner: list[dict]) -> dict:
-    """The bundle's aggregates, recomputed from its 15 fold rows."""
-    lift_by_partition = {
-        partition: {
-            key: _mean_metrics(
-                [row for row in winner if row["partition"] == partition]
-            )[key]
-            - _mean_metrics(
-                [row for row in baseline if row["partition"] == partition]
-            )[key]
-            for key in baseline[0]["held_out"]
-        }
-        for partition in CERTIFICATION_PARTITIONS
-    }
+    """The bundle's aggregates, recomputed from its fold rows."""
     return {
         "baseline_held_out": _mean_metrics(baseline),
         "held_out": _mean_metrics(winner),
@@ -132,7 +118,6 @@ def _lift_fields(baseline: list[dict], winner: list[dict]) -> dict:
             key: _mean_metrics(winner)[key] - _mean_metrics(baseline)[key]
             for key in baseline[0]["held_out"]
         },
-        "held_out_lift_by_partition": lift_by_partition,
     }
 
 
@@ -438,23 +423,6 @@ def _write_certified_state(
         "selection": process["selection"],
         "selection_sha256": freeze_entry["selection_sha256"],
     }
-    state["rescore"] = {
-        "strategies": {
-            strategy: {
-                state["winner"]["candidate_id"]: {
-                    "sealed_fold_sha256": _partition_hashes(
-                        freeze_entry["winner_source_folds"], strategy,
-                    ),
-                },
-                "baseline": {
-                    "sealed_fold_sha256": _partition_hashes(
-                        freeze_entry["baseline_source_folds"], strategy,
-                    ),
-                },
-            }
-            for strategy in RESCORE_STRATEGIES
-        },
-    }
     state["certification"] = {
         "bundle": "certification/certify.json",
         "bundle_sha256": bundle["bundle_sha256"],
@@ -661,7 +629,6 @@ def _certified_campaign(runtime_root: Path) -> dict[str, Path]:
             "baseline_held_out_folds": baseline,
             "held_out_folds": winner,
             **_lift_fields(baseline, winner),
-            "rescore_validation_lift": 0.02,
             "source_fold_sha256": {
                 filename: record["sha256"]
                 for filename, record in frozen_by_cell[cell["cell_id"]][
@@ -789,7 +756,7 @@ def test_report_contains_complete_lift_and_cross_arm_ranking_estimands(tmp_path)
     assert (runtime_root / "publication_report.json").is_file()
 
 
-def test_report_pairs_all_fifteen_certification_folds_per_cell(tmp_path):
+def test_report_pairs_the_five_certification_folds_per_cell(tmp_path):
     runtime_root = tmp_path / "runtime"
     _certified_campaign(runtime_root)
 
@@ -801,16 +768,16 @@ def test_report_pairs_all_fifteen_certification_folds_per_cell(tmp_path):
         assert len(cell["baseline_primary_folds"]) == len(CERTIFICATION_SOURCES)
         assert len(cell["winner_primary_folds"]) == len(CERTIFICATION_SOURCES)
         assert len(cell["paired_primary_deltas"]) == len(CERTIFICATION_SOURCES)
-        # The cell's lift is the mean of all 15 paired deltas.
+        # The cell's lift is the mean of the five paired deltas.
         assert cell["primary_lift"] == pytest.approx(
             math.fsum(cell["paired_primary_deltas"])
             / len(CERTIFICATION_SOURCES)
         )
 
 
-def test_report_carries_the_three_readouts_the_plan_declares(tmp_path):
-    """Selected validation lift, re-scored validation lift, and the held-out
-    lift with its per-partition breakdown (analysis_plan agentic_lift.readouts)."""
+def test_report_carries_the_two_readouts_the_plan_declares(tmp_path):
+    """Selected validation lift and held-out lift (analysis_plan
+    agentic_lift.readouts)."""
     runtime_root = tmp_path / "runtime"
     _certified_campaign(runtime_root)
 
@@ -825,33 +792,20 @@ def test_report_carries_the_three_readouts_the_plan_declares(tmp_path):
         assert cell["selected_validation_lift"] == pytest.approx(
             bundle["validation_mean"] - bundle["baseline"]["validation_mean"]
         )
-        assert cell["rescored_validation_lift"] == bundle["rescore_validation_lift"]
-        by_partition = cell["primary_lift_by_partition"]
-        assert list(by_partition) == list(CERTIFICATION_PARTITIONS)
-        for partition, lift in by_partition.items():
-            deltas = [
-                delta for (source, delta) in zip(
-                    CERTIFICATION_SOURCES, cell["paired_primary_deltas"], strict=True,
-                )
-                if source[0] == partition
-            ]
-            assert lift == pytest.approx(math.fsum(deltas) / len(deltas))
-        assert math.fsum(by_partition.values()) / len(by_partition) == pytest.approx(
-            cell["primary_lift"]
+        assert cell["primary_lift"] == pytest.approx(
+            cell["winner_primary"] - cell["baseline_primary"]
         )
 
 
-def test_report_refuses_a_bundle_that_lacks_a_rescore_partition(tmp_path):
+def test_report_refuses_a_bundle_that_lacks_a_fold(tmp_path):
     runtime_root = tmp_path / "runtime"
     paths = _certified_campaign(runtime_root)
     bundle = json.loads(next(iter(paths.values())).read_text())
-    five_folds = [
-        row for row in bundle["held_out_folds"] if row["partition"] == "devcv"
-    ]
+    four_folds = bundle["held_out_folds"][:-1]
 
-    with pytest.raises(CampaignAnalysisError, match="exactly 15 folds"):
+    with pytest.raises(CampaignAnalysisError, match="exactly 5 folds"):
         _primary_values(
-            {**bundle, "held_out_folds": five_folds},
+            {**bundle, "held_out_folds": four_folds},
             "binary" if "test_auc" in bundle["held_out"] else "survival",
             bundle["cell_id"],
         )
@@ -1321,9 +1275,6 @@ def test_certification_bundle_rejects_false_baseline_winner_lift(tmp_path):
         "candidate_id": "baseline",
         "candidate_sha256": bundle["baseline"]["candidate_sha256"],
     }
-    # A baseline winner re-scores to a lift of exactly zero; what is left to
-    # refuse is that its evidence is not the baseline comparator's.
-    bundle["rescore_validation_lift"] = 0.0
     bundle["bundle_sha256"] = content_sha256({
         key: value for key, value in bundle.items() if key != "bundle_sha256"
     })

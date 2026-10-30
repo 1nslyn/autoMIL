@@ -8,6 +8,27 @@ autoMIL: F2-readiness framework refactor.
 
 ## Unreleased
 
+- **Protocol `preprint-v10`: the winner re-score is removed; the winner rule
+  of `preprint-v9` stays.** Selection stays on the five-fold `devcv`
+  validation, and the sealed 93-slide test set, opened once at
+  certification, is the only check. The re-score never changed which attempt
+  was deployed or its held-out result; it only added a retrained validation
+  number and a less noisy held-out mean. `campaign_rescore.py`, the
+  `run-winner-rescore` stage action, the `winner-rescored` phase,
+  `PROTOCOL["winner_rescore"]`, the `devcv_r1`/`devcv_r2` split strategies
+  and `run_experiment.py --prepare-only` are gone; the finish ladder ends at
+  `winner-frozen` with the session closed (`campaign_operate.py finish` takes
+  no `--gpu`, and the finish-only SLURM lane is a fixed 24 h wall again).
+  Certification reads the five `devcv` fold models of the winner and the
+  baseline (`CERTIFICATION_PARTITIONS = ("devcv",)`); the certification
+  bundle is schema 5, without `held_out_lift_by_partition` and
+  `rescore_validation_lift`, and the publication report drops the re-scored
+  validation lift and the per-partition held-out lift. `run_experiment.py`
+  keeps preparing under an exclusive lock on the benchmark root, since
+  concurrent attempts and the cells of one cohort share it. The manifest
+  (cell ids end in `__preprint-v10`), the rosters, the analysis plan, the
+  proposal policy and `agent_protocol.json` are regenerated.
+
 - **Protocol `preprint-v9`: the winner bar is dropped again; everything else
   in `preprint-v8` stays.** The cell deploys the attempt with the largest
   paired five-fold validation lift whenever that lift is above zero

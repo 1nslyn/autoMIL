@@ -16,12 +16,11 @@ import shlex
 import shutil
 import subprocess
 import sys
-import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from pathlib import PurePosixPath
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Iterator, Mapping
 
 import yaml
 from dotenv import dotenv_values
@@ -42,7 +41,6 @@ from automil.cells import (
 )
 from automil.cells.state import read_cell
 from automil.launch_binding import LaunchBindingError, validate_launch_binding
-from automil.runner import Runner
 from automil.runtime_helpers import atomic_write_text, group_mkdtemp
 
 from autobench.campaign import (
@@ -60,7 +58,6 @@ from autobench.campaign import (
     VALIDATION_SCHEMA_BY_FAMILY,
     PROTOCOL_VERSION,
     REPRODUCTION_POLICY_PATH,
-    RESCORE_STRATEGIES,
     SPLIT_STRATEGY,
     STAGE_FOLDS,
     SUBMIT_CLOCK_SKEW_TOLERANCE_SECONDS,
@@ -92,7 +89,7 @@ CAMPAIGN_CELL_COUNT = ACTIVE_CELL_COUNT
 PUBLICATION_SET = "runtime"
 SET_ROSTER_FIELDS = frozenset({"purpose", "note", "cohorts", "cells", "cell_ids"})
 SELECTION_FREEZE_SCHEMA_VERSION = 5
-CERTIFICATION_BUNDLE_SCHEMA_VERSION = 4
+CERTIFICATION_BUNDLE_SCHEMA_VERSION = 5
 #: The legal held-out fold shapes, derived from the one schema authority.
 #: Context-free validators check membership here; the FAMILY-exact lock is
 #: enforced at both ends of the evidence chain — bundle build
@@ -958,57 +955,6 @@ def _load_execution_identity(path: Path) -> dict[str, Any]:
     }
 
 
-#: ``git worktree add`` and ``remove`` rewrite the repository's shared
-#: worktree registry; the re-score runs four executors at once, so those two
-#: calls take turns.
-_WORKTREE_LOCK = threading.Lock()
-
-
-def _stage_manifest_files(
-    archive: Path, manifest: Mapping[str, str], staging: Path,
-) -> None:
-    """Copy exactly the files an overlay manifest claims out of ``archive``.
-
-    A finished attempt's archive also holds run artifacts (sealed folds,
-    logs) that must never land in a worktree. A claimed file that is missing
-    is left for the overlay runner's digest check to name.
-    """
-    for relative in sorted(manifest):
-        parts = PurePosixPath(relative).parts
-        if not parts or PurePosixPath(relative).is_absolute() or ".." in parts:
-            raise CampaignStageError(
-                f"overlay manifest path {relative!r} escapes the archive"
-            )
-        source = archive.joinpath(*parts)
-        if not source.is_file():
-            continue
-        destination = staging.joinpath(*parts)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination, follow_symlinks=False)
-
-
-def _apply_archived_overlay(
-    *,
-    repo_root: Path,
-    cell_root: Path,
-    worktree: Path,
-    scratch: Path,
-    archive: Path,
-    manifest: Mapping[str, str],
-    deletions: Sequence[str],
-) -> None:
-    """Apply a submitted candidate's overlay with the orchestrator's own runner.
-
-    Only the manifest-claimed files are staged, so the runner's sha256 check
-    is the same enforcement point the daemon applies at launch.
-    """
-    staging = Path(group_mkdtemp(dir=str(scratch), prefix="overlay-"))
-    _stage_manifest_files(archive, manifest, staging)
-    Runner(repo_root, cell_root / "automil").apply_overlay(
-        worktree, staging, deletions=list(deletions), manifest=dict(manifest),
-    )
-
-
 def _execute_frozen_command(
     *,
     cell_root: Path,
@@ -1022,8 +968,6 @@ def _execute_frozen_command(
     archive_dir: Path,
     inject_worktree_pythonpath: bool,
     extra_env: Mapping[str, str] | None = None,
-    overlay: tuple[Path, Mapping[str, str], Sequence[str]] | None = None,
-    extra_args: Sequence[str] = (),
 ) -> str:
     """Run one frozen manifest command in a detached worktree at HEAD.
 
@@ -1034,11 +978,6 @@ def _execute_frozen_command(
     baseline resolves both packages from the worktree, while loop-parity
     execution leaves PYTHONPATH alone so ``automil`` resolves from the
     installed environment exactly as it does under the orchestrator daemon.
-
-    ``overlay`` is ``(archive dir, overlay_manifest, deletions)`` of a
-    submitted candidate, applied on top of the checkout by the daemon's own
-    overlay runner. ``extra_args`` are appended after the manifest command's
-    tokens, as the daemon appends a candidate's ``run_command_override``.
     """
     tokens = shlex.split(str(command_string))
     if len(tokens) < 2 or tokens[1] != "benchmarks/scripts/run_experiment.py":
@@ -1053,33 +992,21 @@ def _execute_frozen_command(
     worktree_added = False
     returncode: int | None = None
     try:
-        with _WORKTREE_LOCK:
-            subprocess.run(
-                [
-                    "git", "worktree", "add", "--detach", str(worktree),
-                    "HEAD",
-                ],
-                cwd=repo_root,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
+        subprocess.run(
+            [
+                "git", "worktree", "add", "--detach", str(worktree),
+                "HEAD",
+            ],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         worktree_added = True
-        if overlay is not None:
-            _apply_archived_overlay(
-                repo_root=repo_root,
-                cell_root=cell_root,
-                worktree=worktree,
-                scratch=worktree_parent,
-                archive=overlay[0],
-                manifest=overlay[1],
-                deletions=overlay[2],
-            )
         command = [
             sys.executable,
             str(worktree / "benchmarks/scripts/run_experiment.py"),
             *tokens[2:],
-            *extra_args,
         ]
         env = os.environ.copy()
         for key, value in dotenv_values(repo_root / "benchmarks/.env").items():
@@ -1116,17 +1043,16 @@ def _execute_frozen_command(
         public_result = worktree / "result.json"
         if returncode == 0 and public_result.is_file():
             shutil.copy2(public_result, archive_dir / "result.json")
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError) as exc:
         raise CampaignStageError(f"cannot execute {node_id}: {exc}") from exc
     finally:
         if worktree_added:
-            with _WORKTREE_LOCK:
-                subprocess.run(
-                    ["git", "worktree", "remove", "--force", str(worktree)],
-                    cwd=repo_root,
-                    check=False,
-                    capture_output=True,
-                )
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(worktree)],
+                cwd=repo_root,
+                check=False,
+                capture_output=True,
+            )
         shutil.rmtree(worktree_parent, ignore_errors=True)
 
     if returncode != 0:
@@ -2269,45 +2195,6 @@ def _searched_winner_sources(
     return sources
 
 
-def _rescored_sources(
-    cell_root: Path, state: Mapping[str, Any], candidate_id: str,
-) -> dict[tuple[str, int], Path]:
-    """One candidate's sealed folds on the re-score partitions, each hashed
-    against what the re-score recorded."""
-    rescore = state.get("rescore")
-    if not isinstance(rescore, Mapping):
-        raise CampaignStageError(
-            "the winner has not been re-scored; run run-winner-rescore first"
-        )
-    root = cell_root.resolve()
-    sources: dict[tuple[str, int], Path] = {}
-    for strategy in RESCORE_STRATEGIES:
-        record = ((rescore.get("strategies") or {}).get(strategy) or {}).get(
-            candidate_id
-        )
-        if not isinstance(record, Mapping) or not isinstance(
-            record.get("sealed_fold_sha256"), Mapping,
-        ):
-            raise CampaignStageError(
-                f"the re-score recorded nothing for {candidate_id} on {strategy}"
-            )
-        archive = (cell_root / str(record["archive"])).resolve()
-        if not archive.is_relative_to(root):
-            raise CampaignStageError("re-score archive escapes the cell")
-        for fold in CERTIFICATION_FOLDS:
-            filename = f"fold_{fold}_result.json"
-            path = archive / "certify" / filename
-            if (
-                not path.is_file()
-                or record["sealed_fold_sha256"].get(filename) != file_sha256(path)
-            ):
-                raise CampaignStageError(
-                    f"re-score sealed artifact changed: {strategy}/{filename}"
-                )
-            sources[(strategy, fold)] = path
-    return sources
-
-
 def _baseline_sealed_sources(
     cell_root: Path, state: Mapping[str, Any],
 ) -> dict[tuple[str, int], Path]:
@@ -2316,45 +2203,28 @@ def _baseline_sealed_sources(
         raise CampaignStageError("native baseline is not registered")
     _verify_baseline_unchanged(cell_root, state, baseline)
     archive = (cell_root / str(baseline["archive"])).resolve()
-    discovery = {
+    return {
         (SPLIT_STRATEGY, fold): archive / "certify" / f"fold_{fold}_result.json"
         for fold in CERTIFICATION_FOLDS
     }
-    return {**discovery, **_rescored_sources(cell_root, state, "baseline")}
 
 
 def _winner_sealed_sources(
     cell_root: Path, state: Mapping[str, Any], winner: Mapping[str, Any],
 ) -> dict[tuple[str, int], Path]:
-    """Every certification source of the frozen winner: its discovery folds
-    and its re-score folds, 15 in all."""
+    """Every certification source of the frozen winner: its five devcv folds."""
     if winner["kind"] == "baseline":
         return _baseline_sealed_sources(cell_root, state)
+    return _searched_winner_sources(cell_root, state, winner)
+
+
+def _recorded_source_hashes(fold_hashes: Mapping[str, str]) -> dict[str, str]:
+    """The sealed-fold hashes the ledger recorded, keyed like the anchors."""
     return {
-        **_searched_winner_sources(cell_root, state, winner),
-        **_rescored_sources(cell_root, state, winner["candidate_id"]),
-    }
-
-
-def _recorded_source_hashes(
-    state: Mapping[str, Any], candidate_id: str,
-    discovery_hashes: Mapping[str, str],
-) -> dict[str, str]:
-    """What the ledger recorded for every source of one candidate, keyed like
-    the anchors: the discovery folds' hashes and the re-score's."""
-    hashes = {
-        _source_key(SPLIT_STRATEGY, fold): discovery_hashes[
-            f"fold_{fold}_result.json"
-        ]
+        _source_key(SPLIT_STRATEGY, fold): fold_hashes[f"fold_{fold}_result.json"]
         for fold in CERTIFICATION_FOLDS
-        if f"fold_{fold}_result.json" in discovery_hashes
+        if f"fold_{fold}_result.json" in fold_hashes
     }
-    strategies = (state.get("rescore") or {}).get("strategies") or {}
-    for strategy in RESCORE_STRATEGIES:
-        record = (strategies.get(strategy) or {}).get(candidate_id) or {}
-        for filename, digest in (record.get("sealed_fold_sha256") or {}).items():
-            hashes[f"{strategy}/{filename}"] = digest
-    return hashes
 
 
 def _source_fold_anchors(
@@ -2455,7 +2325,7 @@ def _read_held_out_fold(path: Path, expected_fold: int) -> dict[str, Any]:
 def _read_certification_evidence(
     sources: Mapping[tuple[str, int], Path],
 ) -> tuple[list[dict[str, Any]], dict[str, float], dict[str, str]]:
-    """Read one pre-frozen set of sealed evidence, all 15 folds, exactly once."""
+    """Read one pre-frozen set of sealed evidence, all five folds, exactly once."""
     held_out_folds: list[dict[str, Any]] = []
     source_hashes: dict[str, str] = {}
     metric_keys: set[str] | None = None
@@ -2906,7 +2776,7 @@ def finalize_agent_session(
     """Close the pre-bound session and attach its resource attestation."""
     with _stage_lock(cell_root):
         state = load_stage_state(cell_root)
-        if state.get("phase") not in {"winner-frozen", "winner-rescored"}:
+        if state.get("phase") != "winner-frozen":
             raise CampaignStageError("agent session finalization requires a frozen winner")
         protocol_sha256 = _cell_agent_protocol_sha256(cell_root, state)
         target = cell_root / AGENT_SESSION_FILE
@@ -3981,7 +3851,7 @@ def _validated_selection_freeze(runtime_root: Path) -> dict[str, Any]:
 
 def validate_certification_bundle_artifact(artifact: object) -> dict[str, Any]:
     """Validate the exact self-consistent certification bundle: the winner and
-    the baseline on folds 0..4 of every certification partition."""
+    the baseline on the five devcv fold models."""
     top_fields = {
         "schema_version", "campaign_id", "cell_id", "winner",
         "selection_sha256", "selection_freeze_sha256",
@@ -3989,9 +3859,7 @@ def validate_certification_bundle_artifact(artifact: object) -> dict[str, Any]:
         "held_out_folds", "held_out", "source_fold_sha256",
         "baseline_held_out_folds", "baseline_held_out",
         "baseline_source_fold_sha256", "paired_fold_deltas",
-        "held_out_lift", "held_out_lift_by_partition",
-        "rescore_validation_lift", "retrained", "certified_at",
-        "bundle_sha256",
+        "held_out_lift", "retrained", "certified_at", "bundle_sha256",
     }
     if not isinstance(artifact, dict) or set(artifact) != top_fields:
         raise CampaignStageError("certification bundle field set is not exact")
@@ -4149,15 +4017,6 @@ def validate_certification_bundle_artifact(artifact: object) -> dict[str, Any]:
             or any(not _is_sha256(value) for value in hashes.values())
         ):
             raise CampaignStageError(f"certification {label} is invalid")
-    rescore_lift = artifact.get("rescore_validation_lift")
-    if (
-        isinstance(rescore_lift, bool)
-        or not isinstance(rescore_lift, (int, float))
-        or not math.isfinite(float(rescore_lift))
-        or not -1 <= float(rescore_lift) <= 1
-        or (winner["kind"] == "baseline" and float(rescore_lift) != 0.0)
-    ):
-        raise CampaignStageError("certification rescore_validation_lift is invalid")
     if winner["kind"] == "baseline" and (
         not math.isclose(
             float(artifact["validation_mean"]),
@@ -4215,32 +4074,6 @@ def validate_certification_bundle_artifact(artifact: object) -> dict[str, Any]:
             or not math.isclose(float(value), expected, rel_tol=0.0, abs_tol=1e-12)
         ):
             raise CampaignStageError(f"certification held-out lift {key} is inconsistent")
-    by_partition = artifact.get("held_out_lift_by_partition")
-    if not isinstance(by_partition, dict) or set(by_partition) != set(
-        CERTIFICATION_PARTITIONS
-    ):
-        raise CampaignStageError("certification per-partition lift is invalid")
-    for partition in CERTIFICATION_PARTITIONS:
-        rows = [
-            row for row, (name, _) in zip(paired, CERTIFICATION_SOURCES)
-            if name == partition
-        ]
-        entry = by_partition[partition]
-        if not isinstance(entry, dict) or set(entry) != baseline_keys:
-            raise CampaignStageError("certification per-partition lift is invalid")
-        for key in sorted(baseline_keys):
-            expected = math.fsum(
-                row["held_out_delta"][key] for row in rows
-            ) / len(rows)
-            value = entry[key]
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isclose(float(value), expected, rel_tol=0.0, abs_tol=1e-12)
-            ):
-                raise CampaignStageError(
-                    f"certification {partition} lift {key} is inconsistent"
-                )
     return json.loads(json.dumps(artifact))
 
 
@@ -4446,15 +4279,13 @@ def validate_certified_runtime_binding(
             label="baseline", expected_cell_id=cell_id,
         ).items()
     }
+    baseline_state_hashes = _recorded_source_hashes(
+        baseline.get("sealed_fold_sha256") or {},
+    )
     state_winner_hashes = (
-        _recorded_source_hashes(
-            state, "baseline", baseline.get("sealed_fold_sha256") or {},
-        )
+        baseline_state_hashes
         if winner.get("kind") == "baseline"
-        else _recorded_source_hashes(
-            state, str(winner.get("candidate_id")),
-            winner.get("sealed_fold_sha256") or {},
-        )
+        else _recorded_source_hashes(winner.get("sealed_fold_sha256") or {})
     )
     session_record = session.get("session")
     if (
@@ -4482,9 +4313,7 @@ def validate_certified_runtime_binding(
         or baseline.get("validation_mean")
         != freeze_entry.get("baseline_validation_mean")
         or state_winner_hashes != winner_hashes
-        or _recorded_source_hashes(
-            state, "baseline", baseline.get("sealed_fold_sha256") or {},
-        ) != baseline_hashes
+        or baseline_state_hashes != baseline_hashes
         or session.get("attestation_sha256")
         != freeze_entry.get("agent_session_sha256")
         or session.get("binding_sha256")
@@ -4679,13 +4508,12 @@ def freeze_campaign_selections(
             state = load_stage_state(runtime_root / cell_id)
             winner = state.get("winner")
             if (
-                state.get("phase") != "winner-rescored"
+                state.get("phase") != "winner-frozen"
                 or state.get("certification") is not None
                 or not isinstance(winner, dict)
             ):
                 raise CampaignStageError(
-                    f"{cell_id}: all winners must be frozen and re-scored "
-                    "before certification"
+                    f"{cell_id}: all winners must be frozen before certification"
                 )
             if (
                 state.get("manifest_sha256") != manifest_sha256
@@ -4946,8 +4774,8 @@ def certify_campaign(
 
 
 def certify_winner(cell_root: Path) -> dict[str, Any]:
-    """Reveal exactly the already-frozen, re-scored winner's existing sealed folds:
-    folds 0..4 of the discovery partition and of each re-score partition."""
+    """Reveal exactly the already-frozen winner's existing sealed folds: the
+    five devcv fold models the search trained."""
     with _stage_lock(cell_root):
         return _certify_winner_unlocked(cell_root)
 
@@ -4998,11 +4826,8 @@ def _certify_winner_unlocked(cell_root: Path) -> dict[str, Any]:
             cell_root.parent, selection_freeze, freeze_entry, bundle,
         )
         return state
-    if state["phase"] != "winner-rescored" or not isinstance(state.get("winner"), dict):
-        raise CampaignStageError(
-            "certification requires an immutable validation winner that has "
-            f"been re-scored (phase winner-rescored, got {state['phase']!r})"
-        )
+    if state["phase"] != "winner-frozen" or not isinstance(state.get("winner"), dict):
+        raise CampaignStageError("certification requires an immutable validation winner")
     winner = state["winner"]
     target = cell_root / "certification"
     if target.exists():
@@ -5071,16 +4896,6 @@ def _certify_winner_unlocked(cell_root: Path) -> dict[str, Any]:
         ) / len(paired_fold_deltas)
         for key in sorted(aggregate)
     }
-    held_out_lift_by_partition = {
-        partition: {
-            key: math.fsum(
-                fold["held_out_delta"][key] for fold in paired_fold_deltas
-                if fold["partition"] == partition
-            ) / len(CERTIFICATION_FOLDS)
-            for key in sorted(aggregate)
-        }
-        for partition in CERTIFICATION_PARTITIONS
-    }
     certified_at = _utc_now()
     bundle: dict[str, Any] = {
         "schema_version": CERTIFICATION_BUNDLE_SCHEMA_VERSION,
@@ -5108,8 +4923,6 @@ def _certify_winner_unlocked(cell_root: Path) -> dict[str, Any]:
         "baseline_source_fold_sha256": baseline_source_hashes,
         "paired_fold_deltas": paired_fold_deltas,
         "held_out_lift": held_out_lift,
-        "held_out_lift_by_partition": held_out_lift_by_partition,
-        "rescore_validation_lift": state["rescore"]["validation_lift"],
         "retrained": False,
         "certified_at": certified_at,
     }

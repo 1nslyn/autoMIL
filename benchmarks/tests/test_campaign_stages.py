@@ -13,13 +13,8 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-import autobench.campaign_rescore as campaign_rescore
 import autobench.campaign_stages as campaign_stages
-from _helpers import (
-    full_h100_nvidia_smi,
-    write_fake_rescore,
-    write_reproduction_policy,
-)
+from _helpers import full_h100_nvidia_smi, write_reproduction_policy
 from automil.admissibility import load_candidate_policy
 from automil.cells.activity import (
     ACTIVITY_SAMPLES_FILENAME,
@@ -34,7 +29,6 @@ from autobench.campaign import (
     AGENT_PROTOCOL_FILE,
     CAMPAIGN_ID,
     CERTIFICATION_FOLDS,
-    CERTIFICATION_SOURCES,
     DISCOVERY_ATTEMPTS,
     PROTOCOL_VERSION,
     SPLIT_STRATEGY,
@@ -74,7 +68,7 @@ from autobench.campaign_stages import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAMPAIGN_DIR = REPO_ROOT / "benchmarks/campaigns/preprint_130"
 #: The commit a fixture baseline trained at; every fixture attempt branches
-#: from it, which is what the winner re-score requires of a searched winner.
+#: from it.
 EXECUTION_COMMIT = "e" * 40
 
 
@@ -146,7 +140,6 @@ AGENT_PROTOCOL = {
 
 def _make_staged_cell(
     tmp_path, *, task_family: str = "binary", guard: dict | None = None,
-    discovery_command: str | None = None,
 ):
     cell_root = tmp_path / "dataset__arm__task"
     adir = cell_root / "automil"
@@ -180,7 +173,7 @@ def _make_staged_cell(
                 "python benchmarks/scripts/run_experiment.py "
                 "--strategy devcv --folds 0,1,2,3,4"
             ),
-            "discovery": discovery_command or (
+            "discovery": (
                 "python benchmarks/scripts/run_experiment.py "
                 "--strategy devcv --folds 0,1,2,3,4"
             ),
@@ -1599,9 +1592,8 @@ POOLS = pytest.mark.parametrize(
 
 def test_a_clearly_better_candidate_becomes_the_searched_winner(staged_cell):
     """One candidate beats the baseline by the same 0.05 on every fold, so
-    its lift is above zero: it is the frozen winner. Its certification sources
-    are its own discovery archive's five sealed folds plus the five of each
-    re-score partition."""
+    its lift is above zero: it is the frozen winner, and its certification
+    sources are the five devcv sealed folds in its own discovery archive."""
     cell_root, adir, _, _, _ = staged_cell
     state = _selected(staged_cell, CLEAR_WINNER_LIFTS)
 
@@ -1616,40 +1608,24 @@ def test_a_clearly_better_candidate_becomes_the_searched_winner(staged_cell):
     assert record["leader_lift"] == pytest.approx(0.05)
     assert "promotion_node_id" not in winner and "selection_audit" not in winner
 
-    # Until the winner is re-scored there are no 15 sources to certify.
-    with pytest.raises(CampaignStageError, match="has not been re-scored"):
-        _winner_sealed_sources(cell_root, state, winner)
-    state = _rescored(cell_root)
-    winner = state["winner"]
-
     archive = (adir / "orchestrator/archive/node_0007").resolve()
     sources = _winner_sealed_sources(cell_root, state, winner)
-    assert sorted(sources) == sorted(CERTIFICATION_SOURCES)
-    for (partition, fold), path in sources.items():
+    assert sorted(sources) == [(SPLIT_STRATEGY, fold) for fold in CERTIFICATION_FOLDS]
+    for (_, fold), path in sources.items():
         assert path.is_file()
-        if partition == SPLIT_STRATEGY:
-            assert path.resolve() == archive / "certify" / f"fold_{fold}_result.json"
-        else:
-            assert path.resolve().parent.parent.parent.name == "node_0007"
-            assert path.resolve().parent.parent.parent.parent.name == partition
+        assert path.resolve() == archive / "certify" / f"fold_{fold}_result.json"
     anchors = _source_fold_anchors(cell_root.parent, sources)
-    assert sorted(anchors) == sorted(
-        f"{partition}/fold_{fold}_result.json"
-        for partition, fold in CERTIFICATION_SOURCES
-    )
+    assert sorted(anchors) == [
+        f"{SPLIT_STRATEGY}/fold_{fold}_result.json" for fold in CERTIFICATION_FOLDS
+    ]
     assert all(
         record["path"].startswith(
             f"{cell_root.name}/automil/orchestrator/archive/node_0007/certify/"
         )
-        for key, record in anchors.items() if key.startswith(f"{SPLIT_STRATEGY}/")
-    )
-    assert all(
-        record["path"].startswith(f"{cell_root.name}/rescore/")
-        for key, record in anchors.items() if not key.startswith(f"{SPLIT_STRATEGY}/")
+        for record in anchors.values()
     )
     assert winner["sealed_fold_sha256"] == {
-        key.split("/", 1)[1]: record["sha256"]
-        for key, record in anchors.items() if key.startswith(f"{SPLIT_STRATEGY}/")
+        key.split("/", 1)[1]: record["sha256"] for key, record in anchors.items()
     }
 
 
@@ -1912,7 +1888,7 @@ def test_the_selection_freeze_rechecks_every_pool_candidate_against_the_archive(
         _write_global_selection_freeze(cell_root)
 
     assert not (cell_root.parent / SELECTION_FREEZE_FILE).exists()
-    assert load_stage_state(cell_root)["certification"] is None
+    assert load_stage_state(cell_root)["phase"] == "winner-frozen"
 
 
 def test_a_candidate_missing_a_sealed_fold_is_excluded_at_the_discovery_freeze(
@@ -2001,38 +1977,9 @@ def _write_searched_sealed_folds(
         ).write_text("selected-not-json")
 
 
-def _held_out_for(candidate_id: str, fold: int) -> dict:
-    """The held-out metrics a fixture seals for one fold: the baseline's, as
-    _baseline writes them, or a searched candidate's, as _attempts writes them."""
-    value = (0.5 if candidate_id == "baseline" else 0.70) + fold / 100
-    return {"test_auc": value, "test_bacc": value}
-
-
-def _rescored(cell_root: Path, *, held_out=None, validation=None) -> dict:
-    """Record a finished winner re-score on a winner-frozen cell, as
-    run_winner_rescore would, and return the winner-rescored state. The re-score
-    folds default to the values of the discovery folds, so a certified bundle's
-    means stay those of the fixture's discovery evidence."""
+def _write_global_selection_freeze(cell_root: Path) -> None:
+    """Build a full-roster freeze fixture around this isolated unit-test cell."""
     state = load_stage_state(cell_root)
-    block = write_fake_rescore(
-        cell_root, state,
-        held_out=held_out or (
-            lambda strategy, candidate_id, fold: _held_out_for(candidate_id, fold)
-        ),
-        task_family=campaign_stages._cell_task_family(cell_root, state),
-        validation=validation,
-        commit=EXECUTION_COMMIT,
-    )
-    return campaign_rescore._record(cell_root, state, block)
-
-
-def _write_global_selection_freeze(cell_root: Path, **rescore) -> None:
-    """Build a full-roster freeze fixture around this isolated unit-test cell.
-
-    A cell still at winner-frozen is re-scored first, with ``rescore`` options."""
-    state = load_stage_state(cell_root)
-    if state["phase"] == "winner-frozen" and state.get("rescore") is None:
-        state = _rescored(cell_root, **rescore)
     winner = state["winner"]
     usage = {
         "status": "exact",
@@ -2545,8 +2492,7 @@ def test_baseline_winner_certification_unseals_existing_folds_once(staged_cell):
         adir, cell["budget_identity"]["cell_id"], DISCOVERY_ATTEMPTS,
     )
     freeze_discovery(cell_root)
-    select_winner(cell_root)
-    rescored = _rescored(cell_root)
+    winner_frozen = select_winner(cell_root)
     _write_global_selection_freeze(cell_root)
 
     state = certify_winner(cell_root)
@@ -2554,7 +2500,7 @@ def test_baseline_winner_certification_unseals_existing_folds_once(staged_cell):
     bundle = json.loads(bundle_path.read_text())
     assert state["phase"] == "certified"
     assert state["certification"]["selection_state_sha256"] == (
-        rescored["state_sha256"]
+        winner_frozen["state_sha256"]
     )
     assert bundle["winner"]["kind"] == "baseline"
     assert bundle["held_out"]["test_auc"] == pytest.approx(0.52)
@@ -2570,7 +2516,7 @@ def test_baseline_winner_certification_unseals_existing_folds_once(staged_cell):
     # Recover the narrow crash window after atomic bundle publication but
     # before the stage-state commit, without reading/revealing another winner.
     (cell_root / "campaign_state.json").write_text(
-        json.dumps(rescored, indent=2, sort_keys=True) + "\n"
+        json.dumps(winner_frozen, indent=2, sort_keys=True) + "\n"
     )
     recovered = certify_winner(cell_root)
     assert recovered["phase"] == "certified"
@@ -2886,8 +2832,8 @@ def test_searched_certification_reads_winner_and_never_losers(staged_cell):
         row["held_out_delta"]["test_auc"] == pytest.approx(0.20)
         for row in bundle["paired_fold_deltas"]
     )
-    assert len(bundle["source_fold_sha256"]) == 15
-    assert len(bundle["baseline_source_fold_sha256"]) == 15
+    assert len(bundle["source_fold_sha256"]) == 5
+    assert len(bundle["baseline_source_fold_sha256"]) == 5
 
 
 def test_searched_certification_rejects_baseline_comparator_drift(staged_cell):
@@ -2910,7 +2856,7 @@ def test_selected_sealed_corruption_blocks_certification(staged_cell):
 
     with pytest.raises(CampaignStageError, match="sealed artifact changed"):
         _write_global_selection_freeze(cell_root)
-    assert load_stage_state(cell_root)["certification"] is None
+    assert load_stage_state(cell_root)["phase"] == "winner-frozen"
     assert not (cell_root.parent / SELECTION_FREEZE_FILE).exists()
     assert not (cell_root / "certification").exists()
 
@@ -3007,7 +2953,7 @@ def test_first_certification_rejects_clock_before_selection_freeze(
     with pytest.raises(CampaignStageError, match="freeze/bundle/index order"):
         certify_winner(cell_root)
     assert not (cell_root / "certification").exists()
-    assert load_stage_state(cell_root)["phase"] == "winner-rescored"
+    assert load_stage_state(cell_root)["phase"] == "winner-frozen"
 
 
 def test_existing_certification_rejects_rehashed_winner_identity(staged_cell):

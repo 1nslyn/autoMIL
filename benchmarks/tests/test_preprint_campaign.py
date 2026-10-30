@@ -172,15 +172,9 @@ def test_protocol_uses_all_five_validation_folds_without_final_retraining(manife
         "rule": "val-best",
         "folds": list(CERTIFICATION_FOLDS),
     }
-    assert protocol["winner_rescore"] == {
-        "after": "agent-session",
-        "candidates": ["winner", "baseline"],
-        "strategies": ["devcv_r1", "devcv_r2"],
-        "metric_source": "validation",
-    }
     assert protocol["certification"] == {
         "mode": "unseal-existing-held-out",
-        "partitions": ["devcv", "devcv_r1", "devcv_r2"],
+        "partitions": ["devcv"],
         "folds": list(CERTIFICATION_FOLDS),
         "retrain": False,
     }

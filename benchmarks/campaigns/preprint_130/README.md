@@ -1,7 +1,7 @@
 # Preprint 130-cell campaign operations
 
 This directory contains the immutable manifest and the operator entry points for
-the full `automil-preprint-130-v9` campaign. The controller enforces the frozen
+the full `automil-preprint-130-v10` campaign. The controller enforces the frozen
 protocol independently for every cell:
 
 - native five-fold baseline on folds `0,1,2,3,4`;
@@ -90,6 +90,14 @@ validation lift whenever that lift is above zero (`campaign.val_best_winner`).
 The KRAS v8 round showed the bar keeping leaders whose gain partly held: on
 the fresh partitions the three kept leaders still gained 0.3% to 1.2%. Section
 3c, the re-score and the fifteen-fold certification are unchanged.
+
+Protocol `preprint-v10` (2026-10-30) drops the re-score and keeps v9's
+winner rule. Selection stays on the five-fold `devcv` validation; the
+finish ladder ends at `winner-frozen` with the session closed, and
+certification reads the five `devcv` fold models of the winner and the
+baseline. The re-score never changed which attempt was deployed or its
+held-out result; it only added a retrained validation number and a less
+noisy held-out mean.
 
 There is no final retraining. Crashes, partial runs, and launch failures
 consume discovery attempts — an attempt is billed exactly once, when its spec
@@ -414,11 +422,9 @@ each as long as its slowest attempt (twice the baseline's time for the same
 five folds and never under 15 minutes; measured 0.84-2.24 times on the
 2026-10 trial cells), one of them running into the 17 h attempt timeout
 (aihub's DTFD cell ran into the 10 h timeout of the three-fold attempts in
-its third batch on 2026-10-02), then the winner re-score (four five-fold runs
-at once on the GPU, as long as one attempt), and 2 h for setup and the agent's
-planning. A finish-only recovery takes one GPU for the shorter of those walls
-that holds the re-score and the 2 h: the freeze, the winner and the session
-close train nothing. Claims are once-only tombstones:
+its third batch on 2026-10-02), and 2 h for setup and the agent's planning.
+A finish-only recovery takes one GPU for 24 h: the freeze, the winner and the
+session close train nothing. Claims are once-only tombstones:
 a queued job holds its claim; a dead job's claim is replaced only after a
 successful cluster-wide `squeue` shows it gone. `--dry-run` prints the
 classification and every cell's shape without submitting; `--cell` picks a
@@ -437,9 +443,7 @@ written by freeze-discovery only), then scrapes the session's own exporter
 for token and cost counters (`operator/usage.json`, passed to
 `finish --usage-json`), captures `/usage` before and after
 (`operator/usage_before.txt`, `usage_after.txt`), ends the
-session with `/exit`, runs the finish ladder (freeze, winner, session close,
-then the winner re-score on its first GPU; a wall that ends the re-score
-leaves the cell finishable and the next finish job resumes it), normalizes
+session with `/exit`, runs the finish ladder, normalizes
 the cell's files to group read/write, and submits the next cell as the same
 user (`--no-chain` at submission stops after the one cell: rehearsals and
 member tests). Failures land in `logs/discovery_cells/FAILED.tsv`; a stranded
@@ -616,17 +620,6 @@ uv run python benchmarks/scripts/campaign_stage.py finalize-agent-session \
   --agent-session /path/to/agent_session_end.json
 ```
 
-Then re-score the frozen winner and the baseline on the two fresh partitions
-(validation evidence only; the cell moves to `winner-rescored`):
-
-```bash
-uv run python benchmarks/scripts/campaign_stage.py run-winner-rescore \
-  --cell-root "$CAMPAIGN_CELL_ROOT" --gpu 0
-```
-
-`campaign_operate.py finish --gpu N` runs the freeze, the winner, the session
-close and this re-score in order.
-
 Repeat Sections 3–5 for every manifest cell, using a distinct fresh runtime
 session identifier each time. Session opening rejects an identifier already
 reserved by a sibling cell, and the global freeze rechecks uniqueness across
@@ -636,7 +629,7 @@ No cell may be certified early.
 
 ## 6. Freeze all selections, then certify
 
-After every cell of a set reports `winner-rescored`, atomically bind their
+After every cell of a set reports `winner-frozen`, atomically bind their
 validation selections into one artifact for the set. For the final grid,
 `runtime/`:
 

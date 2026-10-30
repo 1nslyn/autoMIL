@@ -29,7 +29,7 @@ behavior were updated to the contract shape.
 PR #39 (native Claude active-time metering) and PR #40 (campaign operator
 runbook). The campaign protocol is now `preprint-v4`: **30 charged attempts
 + 12h natively-metered agent-active time** per cell
-(`automil-preprint-130-v9` manifest). Where a row below cites 60 attempts
+(`automil-preprint-130-v10` manifest). Where a row below cites 60 attempts
 or a 6h/7d time stance, that is the audited pre-merge state; the A10 and
 C-i rows record their post-merge supersession explicitly, and A9's
 bill-at-archive invariant now lives inside #39's fail-closed admission

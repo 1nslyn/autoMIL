@@ -13,8 +13,7 @@
 # daemon on this job's GPUs) -> launch (pinned claude, interactive in a
 # job-private tmx server) -> bind -> release line -> watch (with the
 # active-time nudge) -> usage capture -> /exit -> finish (freeze -> winner
-# -> finalize -> winner re-score, on the first GPU of this job) -> chain the
-# next cell.
+# -> finalize) -> chain the next cell.
 #
 # THE ONE RULE THAT MATTERS: a wall-kill mid-session strands the cell
 # PERMANENTLY (one session per cell, no relaunch; freeze demands exactly 30
@@ -312,12 +311,11 @@ end_session() {
 }
 
 # The finish ladder, with the session's scraped usage when a run (this one
-# or the one that ended the session) left it behind. Its winner re-score
-# trains on the first GPU of this run, the one the reproduction gate uses.
+# or the one that ended the session) left it behind.
 finish_cell() {  # cell
     local usage_flag=()
     [ -s "$OPDIR/usage.json" ] && usage_flag=(--usage-json "$OPDIR/usage.json")
-    operate finish "$RUNTIME/$1" --gpu "${GPU_LIST%%,*}" ${usage_flag[@]+"${usage_flag[@]}"} >> "$LOG" 2>&1
+    operate finish "$RUNTIME/$1" ${usage_flag[@]+"${usage_flag[@]}"} >> "$LOG" 2>&1
 }
 
 run_cell() {
@@ -439,7 +437,7 @@ print(m.RELEASE_LINE)")
         record_failure "$cell" "finish-failed (see $LOG)"; return 1
     fi
     tmx kill-session -t "=$name" 2>/dev/null || true
-    echo "$(date +%m-%d\ %H:%M) DONE $cell (winner finalized and re-scored)"
+    echo "$(date +%m-%d\ %H:%M) DONE $cell (winner finalized)"
     return 0
 }
 
