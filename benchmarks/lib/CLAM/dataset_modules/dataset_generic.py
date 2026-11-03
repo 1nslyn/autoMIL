@@ -11,6 +11,7 @@ from scipy import stats
 from torch.utils.data import Dataset
 import h5py
 
+from autobench.pipeline import bag_cache
 from utils.utils import generate_split, nth
 
 def save_splits(split_datasets, column_keys, filename, boolean_style=False):
@@ -334,7 +335,7 @@ class Generic_MIL_Dataset(Generic_WSI_Classification_Dataset):
 		if not self.use_h5:
 			if self.data_dir:
 				full_path = os.path.join(data_dir, 'pt_files', '{}.pt'.format(slide_id))
-				features = torch.load(full_path)
+				features = bag_cache.read_pt_bag(full_path)
 				return features, label
 			
 			else:

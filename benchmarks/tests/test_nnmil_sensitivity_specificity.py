@@ -308,6 +308,8 @@ def test_vendored_clam_is_not_modified_outside_instrumentation():
         # train() also returns the fold's smoothed val AUC; its upstream
         # caller unpacks the sixth value.
         "benchmarks/lib/CLAM/main.py",
+        # __getitem__ reads each .pt bag through autobench's opt-in bag cache.
+        "benchmarks/lib/CLAM/dataset_modules/dataset_generic.py",
     }
 
     def _git(*args) -> subprocess.CompletedProcess:

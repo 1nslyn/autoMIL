@@ -263,9 +263,9 @@ def test_arms_call_the_cache(bag, monkeypatch):
     line contains "read_bag(", so it holds for any function of that name --
     including one that reads the H5 directly and never imports this module.
 
-    Both are the arms that read chunked H5 through autobench's own datasets. CLAM
-    reads contiguous .pt and is not cached; nnMIL's vendored loader is covered by
-    ``test_nnmil_items_are_identical_with_and_without_the_cache``.
+    Both are the arms that read chunked H5 through autobench's own datasets. The
+    vendored loaders are covered by ``test_nnmil_items_are_identical_with_and_without_the_cache``
+    and ``test_clam_items_are_identical_with_and_without_the_cache``.
     """
     from autobench.pipeline.abmil import dataset as abmil_ds
     from autobench.pipeline.dtfd import dataset as dtfd_ds
@@ -602,3 +602,59 @@ def test_nnmil_items_are_identical_with_and_without_the_cache(tmp_path, monkeypa
     with h5py.File(path) as f:
         assert torch.equal(plain[0], torch.from_numpy(f["features"][:]).float())
         assert torch.equal(plain[1], torch.from_numpy(f["coords"][:]).float())
+
+
+def _pt_bag(tmp_path):
+    """One ``pt_files/slide.pt``, saved the way ``clam/prepare.py`` saves it."""
+    feats = torch.from_numpy(np.random.default_rng(2).standard_normal((11, 4)).astype("float32"))
+    path = tmp_path / "pt_files" / "slide.pt"
+    path.parent.mkdir()
+    torch.save(feats, path)
+    return str(path), feats
+
+
+def test_pt_bag_is_identical_with_and_without_the_cache(tmp_path, monkeypatch):
+    path, feats = _pt_bag(tmp_path)
+    monkeypatch.delenv("AUTOBENCH_BAG_CACHE", raising=False)
+    assert torch.equal(bag_cache.read_pt_bag(path), feats)
+    cache = _enable(monkeypatch, tmp_path)
+    for _ in range(2):
+        bag = bag_cache.read_pt_bag(path)
+        assert bag.dtype == torch.float32 and torch.equal(bag, feats)
+    assert len(list(cache.glob("*.npy"))) == 1
+
+
+def test_rewriting_a_pt_bag_invalidates_its_entry(tmp_path, monkeypatch):
+    path, feats = _pt_bag(tmp_path)
+    _enable(monkeypatch, tmp_path)
+    bag_cache.read_pt_bag(path)
+    os.replace(_pt_bag_file(tmp_path, feats + 1), path)
+    assert torch.equal(bag_cache.read_pt_bag(path), feats + 1)
+
+
+def _pt_bag_file(tmp_path, feats):
+    """A second file to rename over the first: the atomic-update idiom keeps size and can keep mtime."""
+    path = tmp_path / "replacement.pt"
+    torch.save(feats, path)
+    return str(path)
+
+
+def test_clam_items_are_identical_with_and_without_the_cache(tmp_path, monkeypatch):
+    """CLAM's vendored loader reads its ``.pt`` bags through the cache, byte for byte."""
+    import pandas as pd
+
+    import autobench.pipeline.clam._imports  # noqa: F401  (puts benchmarks/lib/CLAM on sys.path)
+    from dataset_modules.dataset_generic import Generic_MIL_Dataset
+
+    _, feats = _pt_bag(tmp_path)
+    dataset = object.__new__(Generic_MIL_Dataset)
+    dataset.__dict__.update(slide_data=pd.DataFrame({"slide_id": ["slide"], "label": [1]}),
+                            data_dir=str(tmp_path), use_h5=False)
+    monkeypatch.delenv("AUTOBENCH_BAG_CACHE", raising=False)
+    plain, label = dataset[0]
+    assert torch.equal(plain, feats) and label == 1
+    cache = _enable(monkeypatch, tmp_path)
+    for _ in range(2):
+        cached, _ = dataset[0]
+        assert torch.equal(cached, feats)
+    assert len(list(cache.glob("*.npy"))) == 1

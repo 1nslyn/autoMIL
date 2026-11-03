@@ -52,6 +52,7 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+from collections.abc import Callable
 
 import h5py
 import numpy as np
@@ -125,7 +126,7 @@ def _disable(message: str) -> None:
     """
     global _disabled
     _disabled = True
-    _warn_once("disabled", f"{message}; falling back to direct H5 reads")
+    _warn_once("disabled", f"{message}; falling back to direct reads")
 
 
 def filesystem_type(path: str, mounts_file: str = "/proc/self/mounts") -> str | None:
@@ -252,9 +253,21 @@ def read_array(h5_path: str, key: str = "features", dtype: object = np.float32) 
     Identical bytes either way -- only where they are read from changes. Each key and
     dtype is its own derivation, so a file's features and coords never share an entry.
     """
-    def uncached() -> np.ndarray:
-        return read_from_h5(h5_path, key, dtype)
+    return _read(h5_path, derivation(key, dtype), lambda: read_from_h5(h5_path, key, dtype))
 
+
+def read_pt_bag(pt_path: str) -> torch.Tensor:
+    """Return one bag saved with ``torch.save`` (what CLAM trains on), memory-mapped when cached.
+
+    Identical bytes either way -- only where they are read from changes. Measured on
+    aihub through CLAM's own loader, with a 109 MB bag and the real model: 190 ms a
+    bag from the ``.pt`` on the shared disks, 112 ms from a mapped ``.npy`` on local disk.
+    """
+    return _read(pt_path, f"pt|stored|{_VERSION}", lambda: torch.load(pt_path).numpy())
+
+
+def _read(source: str, token: str, uncached: Callable[[], np.ndarray]) -> torch.Tensor:
+    """The derivation ``token`` of ``source``: the cached copy, or ``uncached()`` on any failure."""
     cache_dir = os.environ.get(_ENV_VAR)
     if not cache_dir or _disabled:
         return torch.from_numpy(uncached())
@@ -263,9 +276,9 @@ def read_array(h5_path: str, key: str = "features", dtype: object = np.float32) 
         return torch.from_numpy(uncached())
 
     try:
-        cached = os.path.join(cache_dir, _cache_key(h5_path, derivation(key, dtype)) + ".npy")
-    except OSError as exc:  # source vanished mid-run; let the H5 read report it
-        _warn_once("stat", f"cannot stat {h5_path} ({exc})")
+        cached = os.path.join(cache_dir, _cache_key(source, token) + ".npy")
+    except OSError as exc:  # source vanished mid-run; let the plain read report it
+        _warn_once("stat", f"cannot stat {source} ({exc})")
         return torch.from_numpy(uncached())
 
     if os.path.exists(cached):
@@ -288,7 +301,7 @@ def read_array(h5_path: str, key: str = "features", dtype: object = np.float32) 
         _write_atomically(cached, array)
     except OSError as exc:
         # Full disk, read-only mount, vanished directory: conditions that will
-        # recur for every remaining bag. Latch off rather than paying an H5 read
+        # recur for every remaining bag. Latch off rather than paying a source read
         # AND a doomed multi-megabyte write for each one, which would leave the
         # run slower than never having enabled the cache.
         _disable(f"cannot populate {cache_dir!r} ({exc})")
