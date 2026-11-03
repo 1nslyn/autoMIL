@@ -164,12 +164,19 @@ def open_study(adir: Path, study_name: str = DEFAULT_STUDY, *, seed: int = 0,
 
 
 def enqueue_design(study: optuna.Study, points: Sequence[Mapping[str, Any]]) -> int:
-    """Queue a shared design's attempts in order, once per study; how many were queued now."""
-    if any(DESIGN_ATTR in trial.user_attrs for trial in study.get_trials(deepcopy=False)):
-        return 0
-    for index, point in enumerate(points):
-        study.enqueue_trial(dict(point), user_attrs={DESIGN_ATTR: index})
-    return len(points)
+    """Queue, in order, every design point the study holds neither queued, finished nor submitted.
+
+    Called when a driver starts, so a point whose trial died before its submit (the
+    previous driver was killed, or the submit raised) is queued again and every task
+    runs the whole design once. How many were queued now.
+    """
+    held = {trial.user_attrs[DESIGN_ATTR] for trial in study.get_trials(deepcopy=False)
+            if DESIGN_ATTR in trial.user_attrs
+            and (trial.state in (TrialState.WAITING, TrialState.COMPLETE) or NODE_ATTR in trial.user_attrs)}
+    missing = [index for index in range(len(points)) if index not in held]
+    for index in missing:
+        study.enqueue_trial(dict(points[index]), user_attrs={DESIGN_ATTR: index})
+    return len(missing)
 
 
 def submitted_nodes(study: optuna.Study) -> frozenset[str]:
@@ -201,20 +208,17 @@ def ensure_root(cell: Cell, *, sleep: Callable[[], None], log: Log) -> None:
         sleep()
 
 
-def resume(study: optuna.Study, cell: Cell, settings: Settings, *, log: Log) -> dict[int, tuple[Trial, str]]:
+def resume(study: optuna.Study, *, log: Log) -> dict[int, tuple[Trial, str]]:
     """Re-attach the trials a previous driver left running; fail the ones it never submitted."""
     running: dict[int, tuple[Trial, str]] = {}
     for frozen in study.get_trials(states=(TrialState.RUNNING,)):
-        study.tell(frozen.number, state=TrialState.FAIL)  # its live trial died with the previous driver
         node_id, name = frozen.user_attrs.get(NODE_ATTR), frozen.user_attrs.get(NAME_ATTR)
         if node_id is None or name is None:
+            study.tell(frozen.number, state=TrialState.FAIL)
             log(f"{_stamp()} trial {frozen.number} never reached the cell: marked failed")
             continue
-        study.enqueue_trial(frozen.params, user_attrs={**frozen.user_attrs, "resumed_from": frozen.number})
-        trial = study.ask()
-        _SPACE.sample(trial, cell.arm, positive_share=settings.positive_share)  # realizes the enqueued draw
-        running[trial.number] = (trial, node_id)
-        log(f"{_stamp()} resumed {name} on {node_id} as trial {trial.number}")
+        running[frozen.number] = (Trial(study, frozen._trial_id), node_id)
+        log(f"{_stamp()} resumed {name} on {node_id} as trial {frozen.number}")
     return running
 
 
@@ -269,7 +273,7 @@ def run(study: optuna.Study, cell: Cell, settings: Settings, *,
         sleep(settings.poll_seconds)
 
     ensure_root(cell, sleep=wait, log=log)
-    running = resume(study, cell, settings, log=log)
+    running = resume(study, log=log)
     while True:
         running = _ask(study, cell, settings, _settle(study, cell, running, log=log), log=log)
         if not running and len(submitted_nodes(study)) >= settings.n_trials:

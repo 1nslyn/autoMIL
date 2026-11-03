@@ -18,8 +18,11 @@ asked for.
 
 Left out, each with its reason: CLAM's ``optimizer`` (SGD at Adam's learning
 rates does not train, and a second learning-rate range for it would double the
-space for a choice the agents never made); ``CLASS_WEIGHTS`` (per-class weights
-need the class counts, which differ per task; binary tasks get ``BALANCED``).
+space for a choice the agents never made); CLAM's ``bag_loss`` and ``inst_loss``
+(their only other value, ``svm``, imports ``topk``, which the workspace does not
+install, and a policy target refuses a bag loss other than cross-entropy);
+``CLASS_WEIGHTS`` (per-class weights need the class counts, which differ per
+task; binary tasks get ``BALANCED``).
 """
 from __future__ import annotations
 
@@ -86,11 +89,11 @@ def _c(name: str, *choices: Any) -> Dim:
 #: The recipe switches, in design order; the arm filter is applied in ``dims``.
 _SWITCHES: tuple[Dim, ...] = (
     *_switch("EMA", _f("EMA_RATE", 1e-4, 3e-2, log=True)),       # EMA_DECAY = 1 - EMA_RATE
-    _f("LS_EPS", 0.0, 0.25),                                      # 0 is off
+    *_switch("LS", _f("LS_EPS", 0.01, 0.25)),
     *_switch("WARMUP", _i("WARMUP_STEPS", 16, 1024, log=True), _f("WARMUP_START", 0.0, 0.5)),
     *_switch("COSINE", _i("COSINE_EPOCHS", 10, 120, log=True)),
     *_switch("ANNEAL", _i("ANNEAL_EPOCH", 5, 60), _f("ANNEAL_RATIO", 0.05, 0.5, log=True)),
-    _i("MIN_EPOCHS", 0, 40),                                      # 0 is off
+    *_switch("MIN_EPOCHS", _i("MIN_EPOCHS", 1, 40)),
     _c(BALANCED, False, True),                                    # asked only with a positive share
 )
 _TILES: tuple[Dim, ...] = (
@@ -111,7 +114,7 @@ _TRAINER: Mapping[str, tuple[Dim, ...]] = {
     ),
     "clam_mb": (
         _f("lr", 1e-5, 1e-3, log=True), _f("weight_decay", 1e-6, 1e-1, log=True), _f("dropout", 0.0, 0.6),
-        _i("B", 4, 32, log=True), _c("bag_loss", "ce", "svm"), _c("inst_loss", "ce", "svm"),
+        _i("B", 4, 32, log=True),
         _i("max_epochs", 20, 200, log=True), _c("early_stopping", True, False), _i("patience", 5, 50),
         _i("stop_epoch", 10, 100, log=True), _c("weighted_sample", True, False),
     ),
@@ -132,8 +135,6 @@ _TRAINER: Mapping[str, tuple[Dim, ...]] = {
         _i("max_epochs", 20, 300, log=True), _c("early_stopping", True, False), _i("patience", 5, 50),
     ),
 }
-#: inst_loss "ce" is CLAM's native instance loss (its None default falls through to cross-entropy).
-_NATIVE_VALUES: Mapping[str, Mapping[str, Any]] = {"clam_mb": {"inst_loss": "ce"}}
 
 
 class Draws(Protocol):
@@ -188,7 +189,7 @@ def _constants(arm: str, p: Mapping[str, Any], positive_share: float | None) -> 
     on: dict[str, Any] = {}
     if p.get("EMA_ON"):
         on["EMA_DECAY"] = 1.0 - p["EMA_RATE"]
-    if p["LS_EPS"] > 0:
+    if p.get("LS_ON"):
         on["LS_EPS"] = p["LS_EPS"]
     if p.get("WARMUP_ON"):
         on.update(WARMUP_STEPS=p["WARMUP_STEPS"], WARMUP_START=p["WARMUP_START"])
@@ -196,7 +197,7 @@ def _constants(arm: str, p: Mapping[str, Any], positive_share: float | None) -> 
         on["COSINE_EPOCHS"] = p["COSINE_EPOCHS"]
     if p.get("ANNEAL_ON"):
         on["STEP_ANNEAL"] = (p["ANNEAL_EPOCH"], p["ANNEAL_RATIO"])
-    if p["MIN_EPOCHS"] > 0:
+    if p.get("MIN_EPOCHS_ON"):
         on["MIN_EPOCHS"] = p["MIN_EPOCHS"]
     if p.get(BALANCED):
         on["POSITIVE_SHARE"] = positive_share
@@ -214,9 +215,8 @@ def _constants(arm: str, p: Mapping[str, Any], positive_share: float | None) -> 
 
 
 def _hparams(arm: str, p: Mapping[str, Any]) -> dict[str, Any]:
-    """The trainer hyperparameters, a native value left out so the trainer keeps its default."""
-    native = _NATIVE_VALUES.get(arm, {})
-    return {dim.name: p[dim.name] for dim in _TRAINER[arm] if native.get(dim.name, object()) != p[dim.name]}
+    """The trainer hyperparameters."""
+    return {dim.name: p[dim.name] for dim in _TRAINER[arm]}
 
 
 def sample(trial: Draws, arm: str, *, positive_share: float | None = None) -> Sample:

@@ -77,7 +77,7 @@ def test_the_trainer_knobs_are_the_campaigns_tunable_set_minus_the_identity_lock
 
     switch_names = {dim.name for dim in space._SWITCHES + space._TILES + space._UNFREEZE + space._BODY}
     trainer = {dim.name for dim in space.dims(arm)} - switch_names
-    left_out = {"optimizer"} if arm == "clam_mb" else set()
+    left_out = {"optimizer", "bag_loss", "inst_loss"} if arm == "clam_mb" else set()
     assert trainer == set(declared_knobs(FRAMEWORK[arm])) - set(EXPECTED_IDENTITY_LOCKED_HPARAMS) - left_out
 
 
@@ -89,9 +89,9 @@ def test_the_low_point_switches_nothing_on(space, arm):
 
 
 def test_switches_map_to_the_composite_recipes_constants(space):
-    sample = draw(space, "dtfd_mil", EMA_ON=True, EMA_RATE=0.002, LS_EPS=0.1, WARMUP_ON=True, WARMUP_STEPS=128,
-                  WARMUP_START=0.1, COSINE_ON=True, COSINE_EPOCHS=40, ANNEAL_ON=True, ANNEAL_EPOCH=10,
-                  ANNEAL_RATIO=0.2, MIN_EPOCHS=12, TILE_CAP_ON=True, MAX_TILES=512, KEEP_ON=True, KEEP_FRAC=0.5,
+    sample = draw(space, "dtfd_mil", EMA_ON=True, EMA_RATE=0.002, LS_ON=True, LS_EPS=0.1, WARMUP_ON=True,
+                  WARMUP_STEPS=128, WARMUP_START=0.1, COSINE_ON=True, COSINE_EPOCHS=40, ANNEAL_ON=True, ANNEAL_EPOCH=10,
+                  ANNEAL_RATIO=0.2, MIN_EPOCHS_ON=True, MIN_EPOCHS=12, TILE_CAP_ON=True, MAX_TILES=512, KEEP_ON=True, KEEP_FRAC=0.5,
                   UNFREEZE_ON=True, UNFREEZE_AT=8, UNFREEZE_RAMP=8, UNFREEZE_FROM=0.1)
     assert sample.constants == {
         "EMA_DECAY": pytest.approx(0.998), "LS_EPS": 0.1, "WARMUP_STEPS": 128, "WARMUP_START": 0.1,
@@ -104,8 +104,6 @@ def test_switches_map_to_the_composite_recipes_constants(space):
 def test_clam_keeps_its_top_and_bottom_b_tiles_when_the_bag_is_cut(space):
     assert draw(space, "clam_mb", TILE_CAP_ON=True, MAX_TILES=300, B=12).constants["MIN_TILES"] == 12
     assert "MIN_TILES" not in draw(space, "clam_mb", B=12).constants
-    assert "inst_loss" not in draw(space, "clam_mb", inst_loss="ce").hparams  # ce is CLAM's native instance loss
-    assert draw(space, "clam_mb", inst_loss="svm").hparams["inst_loss"] == "svm"
 
 
 def test_each_switch_lives_only_where_its_seam_does(space):
@@ -139,6 +137,14 @@ def test_a_shared_design_is_the_same_attempts_on_every_task(space, arm):
         multiclass = space.sample(FixedTrial(point), arm)
         assert binary.hparams == multiclass.hparams
         assert {k: v for k, v in binary.constants.items() if k != "POSITIVE_SHARE"} == multiclass.constants
+
+
+@pytest.mark.parametrize("arm", ALL_ARMS)
+def test_every_recipe_switch_is_off_in_some_design_points_and_on_in_others(space, arm):
+    samples = [space.sample(FixedTrial(point), arm, positive_share=0.4) for point in space.design(arm, 32)]
+    switched = set().union(*(sample.constants for sample in samples))
+    assert {"EMA_DECAY", "LS_EPS", "MIN_EPOCHS", "POSITIVE_SHARE"} <= switched
+    assert all(any(key not in sample.constants for sample in samples) for key in switched)
 
 
 @pytest.mark.parametrize("arm", ALL_ARMS)
@@ -265,11 +271,9 @@ def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_
     orphan.set_user_attr("name", "t999")
 
     reopened = driver.open_study(tmp_path, "tpe", seed=0)
-    resumed = driver.resume(reopened, cell, settings, log=noop)
-    assert {node for _, node in resumed.values()} == {node for _, node in running.values()}
-    states = [trial.state for trial in reopened.get_trials()]
-    assert states == [TrialState.FAIL] * 3 + [TrialState.RUNNING] * 2
-    assert {trial.user_attrs["name"] for _, (trial, _) in resumed.items()} == {"t000", "t001"}
+    resumed = driver.resume(reopened, log=noop)
+    assert {number: node for number, (_, node) in resumed.items()} == {number: node for number, (_, node) in running.items()}
+    assert [trial.state for trial in reopened.get_trials()] == [TrialState.RUNNING] * 2 + [TrialState.FAIL]
 
     world.finish(k=2)
     assert driver._settle(reopened, cell, resumed, log=noop) == {}
@@ -277,9 +281,33 @@ def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_
     assert len(complete) == 2 and len(driver.submitted_nodes(reopened)) == 2
     for trial in complete:
         entry = world.entries[trial.user_attrs["node_id"]]
-        assert space.sample(FixedTrial(trial.params), "abmil").constants == entry.constants  # the same draw, re-issued
+        assert space.sample(FixedTrial(trial.params), "abmil").constants == entry.constants
         assert trial.values == [world.nodes[trial.user_attrs["node_id"]]["primary_value"]]
     assert driver._ask(reopened, cell, settings, {}, log=noop).keys() and len(driver.submitted_nodes(reopened)) == 4
+
+
+def test_a_restarted_driver_finishes_a_shared_design_once_per_point(driver, space, tmp_path):
+    """Killed with two design attempts in flight and one asked but never submitted."""
+    world = World()
+    cell = world.cell(driver)
+    settings = driver.Settings(n_trials=6, in_flight=2)
+    points = space.design("abmil", 6, seed=7)
+    study = driver.open_study(tmp_path, "tpe", seed=0)
+    driver.enqueue_design(study, points)
+    driver.ensure_root(cell, sleep=lambda: world.finish(), log=noop)
+    driver._ask(study, cell, settings, {}, log=noop)
+    space.sample(study.ask(), "abmil")
+
+    reopened = driver.open_study(tmp_path, "tpe", seed=0)
+    assert driver.enqueue_design(reopened, points) == 1  # the point that never reached the cell
+    driver.run(reopened, cell, settings, sleep=lambda _: world.finish(k=2), log=noop)
+    complete = reopened.get_trials(states=(TrialState.COMPLETE,))
+    assert sorted(trial.user_attrs["design_index"] for trial in complete) == list(range(6))
+    assert len(world.entries) == 1 + 6
+    for trial in complete:
+        expected = space.sample(FixedTrial(points[trial.user_attrs["design_index"]]), "abmil")
+        assert world.entries[trial.user_attrs["node_id"]].constants == expected.constants
+        assert world.entries[trial.user_attrs["node_id"]].hparams == expected.hparams
 
 
 def test_settings_refuse_a_budget_or_a_slot_count_below_one(driver):
@@ -332,7 +360,7 @@ def test_replay_names_the_best_attempt_within_each_budget_once_with_the_root_fir
         row = next(row for row in rows if row.name == entry["name"])
         attempt = world.entries[row.node_id]
         assert entry["parent"] == "baseline" and entry["axis"] == "optuna" and entry["kind"] == "hp"
-        assert entry["constants"] == json.loads(json.dumps(attempt.constants))  # the journal keeps JSON
+        assert json.loads(json.dumps(entry["constants"])) == json.loads(json.dumps(attempt.constants))  # the batch is JSON
         assert entry["hparams"] == attempt.hparams
         assert entry["desc"].startswith("best of ") and by_node[row.node_id].user_attrs["attempt"]
 
