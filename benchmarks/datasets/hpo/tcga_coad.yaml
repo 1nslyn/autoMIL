@@ -18,12 +18,6 @@ tasks:
       0: "mss"
       1: "msi_high"
     n_classes: 2
-  pik3ca:
-    label_col: "PIK3CA_binary"
-    label_map:
-      0: "wildtype"
-      1: "mutant"
-    n_classes: 2
 
 split_strategies:
   standard:
@@ -44,7 +38,6 @@ split_strategies:
 
 task_strategy_feasibility:
   msi: ["standard", "devcv", "devcv_r1", "devcv_r2"]
-  pik3ca: ["standard", "devcv", "devcv_r1", "devcv_r2"]
 
 slide_id_column: "slide_name"
 slide_id_transform: "strip_svs"
