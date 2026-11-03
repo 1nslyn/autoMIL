@@ -15,7 +15,7 @@ from _dev_cell_helpers import (
     write_synthetic_cell,
 )
 
-from autobench.campaign import max_lift_winner
+from autobench.campaign import val_best_winner
 
 #: The root's val_bacc per fold; every companion below is this plus a per-fold change.
 ROOT_BACC = [0.60, 0.62, 0.58, 0.61, 0.59]
@@ -79,7 +79,7 @@ def test_a_node_whose_companion_fell_is_excluded_from_the_pool_and_listed_with_t
     verdict = data["verdict"]
     pool = [{"candidate_id": "node_0003", "candidate_sha256": "c3" * 8, "fold_values": LS_FOLDS}]
     assert verdict["guard_excluded"] == [{"node": "node_0002", "reason": collapsed["reason"]}]
-    assert verdict["n_pool"] == 1 and verdict["frozen_rule"] == max_lift_winner(ROOT_FOLDS, pool)
+    assert verdict["n_pool"] == 1 and verdict["frozen_rule"] == val_best_winner(ROOT_FOLDS, pool)
     assert verdict["frozen_rule"]["leader"] == "node_0003"  # without the guard the leader is node_0002
 
 
@@ -124,7 +124,7 @@ def test_a_pool_the_guard_empties_leaves_the_baseline_and_says_why(dev_loop, tmp
     )
     data = dev_loop.build_readout(cell)
     verdict = data["verdict"]
-    assert verdict["available"] and verdict["n_pool"] == 0 and verdict["sidak"] is None
+    assert verdict["available"] and verdict["n_pool"] == 0
     assert verdict["frozen_rule"]["leader"] is None and verdict["frozen_rule"]["winner"] == "baseline"
     assert [excluded["node"] for excluded in verdict["guard_excluded"]] == ["node_0002", "node_0003"]
     text = dev_loop.format_readout(data)

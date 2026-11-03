@@ -588,7 +588,10 @@ def _policy_template_path(repo_root: Path, dataset: str) -> Path:
     )
 
 
-def _run_command(cell: Mapping[str, Any], stage: str) -> str:
+def _run_command(cell: Mapping[str, Any], stage: str, *, strategy: str = SPLIT_STRATEGY) -> str:
+    """The training command of ``cell``'s ``stage``. ``strategy`` is the campaign's own
+    partition; only development cells, which re-measure on the re-score partitions, pass
+    another one."""
     command_folds = {"baseline": BASELINE_FOLDS, **STAGE_FOLDS}
     if stage not in command_folds:
         raise CampaignManifestError(f"unknown campaign stage {stage!r}")
@@ -599,7 +602,7 @@ def _run_command(cell: Mapping[str, Any], stage: str) -> str:
         "--encoder", str(cell["encoder"]),
         "--model", str(cell["model"]),
         "--framework", str(cell["framework"]),
-        "--strategy", SPLIT_STRATEGY,
+        "--strategy", strategy,
         "--seed", str(cell["seed"]),
         "--n_folds", str(PROTOCOL["split_folds"]),
         "--folds", ",".join(str(i) for i in command_folds[stage]),

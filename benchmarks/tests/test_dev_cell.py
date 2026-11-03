@@ -29,10 +29,9 @@ from automil.scoring import paired_delta_se
 from autobench.campaign import (
     PROTOCOL,
     PROTOCOL_VERSION,
-    WINNER_FLOOR,
     build_preprint_manifest,
     materialize_discovery_cells,
-    max_lift_winner,
+    val_best_winner,
     write_manifest,
 )
 from autobench.config import load_dataset_config
@@ -552,17 +551,14 @@ def test_a_zero_auc_epoch_is_nnmils_undefined_sentinel_and_only_there(dev_loop, 
     assert row["selected_epoch"] == 2 and row["level"] == pytest.approx(level)
 
 
-def test_readout_verdict_is_the_winner_rule_over_the_complete_attempts_and_the_n_attempt_bar(dev_loop, tmp_path):
+def test_readout_verdict_is_the_val_best_rule_over_the_complete_attempts(dev_loop, tmp_path):
     verdict = dev_loop.build_readout(write_synthetic_cell(tmp_path / "cell"))["verdict"]
     pool = [{"candidate_id": "node_0002", "candidate_sha256": "c2" * 8, "fold_values": EMA_FOLDS},
             {"candidate_id": "node_0003", "candidate_sha256": "c3" * 8, "fold_values": LS_FOLDS}]
-    record = max_lift_winner(ROOT_FOLDS, pool)  # the crash and the queued nodes are not complete attempts
+    record = val_best_winner(ROOT_FOLDS, pool)  # the crash and the queued nodes are not complete attempts
     assert verdict["available"] is True and verdict["n_pool"] == 2
     assert verdict["frozen_rule"] == record and record["leader"] == "node_0002"
-    z = statistics.NormalDist().inv_cdf(0.95 ** (1 / 2))
-    bar = max(WINNER_FLOOR, z * record["standard_error"])
-    assert verdict["sidak"] == {"n": 2, "z": pytest.approx(z), "bar": pytest.approx(bar),
-                                "accepted": record["leader_lift"] > bar}
+    assert record["accepted"] is (record["leader_lift"] > 0)
 
 
 def test_readout_without_a_root_baseline_has_a_stated_reason_and_no_verdict(dev_loop, tmp_path):
@@ -607,3 +603,45 @@ def test_readout_cli_prints_the_executed_nodes_as_text_and_the_same_data_as_json
     with pytest.raises(SystemExit) as raised:
         dev_cell.main(["readout", str(tmp_path / "missing")])
     assert raised.value.code == 2 and "dev_cell.json" in capsys.readouterr().err
+
+
+# --- TITAN and the re-score partitions ------------------------------------------------------
+
+
+def test_a_titan_cell_trains_the_slide_probe_on_the_titan_features(dev_cell, tmp_path):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    config, spec, cell_dir = build_luad_cell(dev_cell, repo, arm="titan", encoder="titan")
+
+    assert cell_dir.name == "tcga_luad__kras__titan__titan"
+    assert (_flag_value(config, "--encoder"), _flag_value(config, "--framework"),
+            _flag_value(config, "--model")) == ("titan", "titan", "titan")
+    assert config["data"]["features_dir"].endswith("/features_titan")
+    assert config["encoders"]["primary"] == "titan"
+    assert spec.record()["arm"] == "titan"
+
+
+@pytest.mark.parametrize(("arm", "encoder"), [("titan", "hoptimus1"), ("abmil", "titan")])
+def test_titan_pairs_only_with_its_own_encoder(dev_cell, tmp_path, arm, encoder):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    with pytest.raises(dev_cell.DevCellError, match="titan"):
+        build_luad_cell(dev_cell, repo, arm=arm, encoder=encoder)
+
+
+@pytest.mark.parametrize("strategy", ["devcv_r1", "devcv_r2"])
+def test_a_rescore_partition_cell_trains_and_reads_the_fresh_partition(dev_cell, tmp_path, strategy):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    base, base_spec, base_dir = build_luad_cell(dev_cell, repo)
+    config, spec, cell_dir = build_luad_cell(dev_cell, repo, strategy=strategy, seed=43)
+    short = strategy.removeprefix("devcv_")
+
+    assert cell_dir.name == f"{base_dir.name}__seed43__{short}"
+    assert _flag_value(config, "--strategy") == strategy
+    assert config["data"]["splits_dir"] == base["data"]["splits_dir"].replace("/devcv/", f"/{strategy}/")
+    assert spec.record() == {**base_spec.record(), "cell_name": cell_dir.name, "seed": 43, "strategy": strategy}
+    assert "strategy" not in base_spec.record()  # a devcv cell's record is unchanged
+
+
+def test_a_partition_outside_devcv_and_its_rescore_partitions_is_refused(dev_cell, tmp_path):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    with pytest.raises(dev_cell.DevCellError, match="strategy"):
+        build_luad_cell(dev_cell, repo, strategy="standard")

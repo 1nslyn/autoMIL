@@ -452,3 +452,19 @@ def test_none_zero_and_false_all_mean_off(tmp_path, constants):
     policy, model, raw, optimizer = _wrapped(tmp_path, **constants)
     train_epochs(policy, model, optimizer, epochs=2, steps_per_epoch=2)
     assert all(lrs == [BASE_LR] for lrs in raw.lrs) and optimizer.param_groups is raw.param_groups
+
+
+# --- TITAN: one slide embedding and one linear layer -------------------------------------------
+
+
+def test_titan_takes_the_optimizer_label_weight_and_stopping_switches(tmp_path):
+    recipe_class(tmp_path, ARM="titan", EMA_DECAY=0.99, LS_EPS=0.1, POSITIVE_SHARE=0.4, WARMUP_STEPS=4,
+                 COSINE_EPOCHS=2, STEP_ANNEAL=(3, 0.5), MIN_EPOCHS=3)()
+
+
+@pytest.mark.parametrize("constants", [
+    {"MAX_TILES": 64}, {"KEEP_FRAC": 0.5}, {"UNFREEZE": (1, 2, 0.1)}, {"BODY_LR_SCALE": 0.5},
+])
+def test_titan_refuses_the_switches_that_need_tiles_or_a_projection(tmp_path, constants):
+    with pytest.raises(ValueError, match="refused on titan"):
+        recipe_class(tmp_path, ARM="titan", **constants)()

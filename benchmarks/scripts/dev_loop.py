@@ -26,7 +26,6 @@ import json
 import math
 import re
 import shlex
-import statistics
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -36,7 +35,7 @@ from typing import Any, Callable, Mapping
 
 import yaml
 
-from autobench.campaign import WINNER_FLOOR, max_lift_winner
+from autobench.campaign import val_best_winner
 from autobench.campaign_stages import _companion_guard_shortfall, _fold_metric_values
 from autobench.pipeline.selection import smoothed_selection_value
 from automil.graph import _guard_declaration, _se_multiplier, locked_update, node_fold_primary_values
@@ -47,8 +46,6 @@ from automil.scoring import paired_delta_se
 EPOCH_KEY = "val_auc"
 #: Statuses of an attempt that ran to a scored result.
 COMPLETE_STATUSES = frozenset({"keep", "discard"})
-#: The one-sided error rate the winner bar is set for.
-SIDAK_CONFIDENCE = 0.95
 DESCRIPTION_WIDTH = 70
 OVERRIDE_WIDTH = 100
 
@@ -314,17 +311,7 @@ def _node_row(node: Mapping[str, Any], nodes: Mapping[str, Any], root: Mapping[s
 
 
 def _unavailable(reason: str) -> dict[str, Any]:
-    return {"available": False, "reason": reason, "n_pool": 0, "frozen_rule": None, "sidak": None,
-            "guard_excluded": []}
-
-
-def _sidak(record: Mapping[str, Any], n_attempts: int) -> dict[str, Any] | None:
-    """The winner bar for the best of ``n_attempts`` comparisons (the frozen rule fixes N = 30)."""
-    if n_attempts < 1:
-        return None
-    z = statistics.NormalDist().inv_cdf(SIDAK_CONFIDENCE ** (1 / n_attempts))
-    bar = max(WINNER_FLOOR, z * record["standard_error"])
-    return {"n": n_attempts, "z": z, "bar": bar, "accepted": record["leader_lift"] > bar}
+    return {"available": False, "reason": reason, "n_pool": 0, "frozen_rule": None, "guard_excluded": []}
 
 
 def _verdict(root: Mapping[str, Any] | None, attempts: list[Mapping[str, Any]],
@@ -352,9 +339,9 @@ def _verdict(root: Mapping[str, Any] | None, attempts: list[Mapping[str, Any]],
                 "candidate_sha256": str(node.get("config_hash") or ""),
                 "fold_values": [values[fold] for fold in folds],
             })
-    record = max_lift_winner([root_folds[fold] for fold in folds], pool)
+    record = val_best_winner([root_folds[fold] for fold in folds], pool)
     return {"available": True, "reason": None, "n_pool": len(pool), "frozen_rule": record,
-            "sidak": _sidak(record, len(pool)) if pool else None, "guard_excluded": excluded}
+            "guard_excluded": excluded}
 
 
 def _counts(nodes: Mapping[str, Any]) -> dict[str, int]:
@@ -457,16 +444,8 @@ def _format_verdict(verdict: Mapping[str, Any], guard: Mapping[str, Any] | None)
         return [*lines, "  no attempt in the winner pool; the baseline stays"]
     lines.append(
         f"  {verdict['n_pool']} complete attempts; leader {record['leader']} lift "
-        f"{_num(record['leader_lift'], signed=True)}, pooled SE {_num(record['standard_error'])}"
-    )
-    lines.append(
-        f"  frozen rule (z {record['se_multiplier']}): bar {_num(record['bar'])} -> "
-        f"{'accepted' if record['accepted'] else 'not accepted'}"
-    )
-    sidak = verdict["sidak"]
-    lines.append(
-        f"  Sidak bar for the best of {sidak['n']} (z {sidak['z']:.3f}): bar {_num(sidak['bar'])} -> "
-        f"{'accepted' if sidak['accepted'] else 'not accepted'}"
+        f"{_num(record['leader_lift'], signed=True)} -> "
+        f"{'deployed' if record['accepted'] else 'not deployed (no lift above zero)'}"
     )
     return [*lines, f"  winner: {record['winner']}"]
 

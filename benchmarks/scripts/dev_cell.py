@@ -67,7 +67,13 @@ ARMS: Mapping[str, tuple[str, str]] = {
     "abmil": ("abmil", "abmil"),
     "dtfd_mil": ("dtfd", "dtfd_mil"),
     "simple_mil": ("nnmil", "simple_mil"),
+    "titan": ("titan", "titan"),
 }
+#: TITAN is its own encoder: the slide embedding is the input and the probe the only model.
+TITAN = "titan"
+#: The partitions a dev cell trains on: the campaign's devcv and its two re-score partitions,
+#: which keep fold 0's test slides and draw fresh folds from the same development slides.
+STRATEGIES: Mapping[str, str] = {SPLIT_STRATEGY: "", "devcv_r1": "r1", "devcv_r2": "r2"}
 #: Template keys that describe the template's own cohort or the campaign machinery.
 DROPPED_TEMPLATE_KEYS = frozenset({"campaign", "activity", "baseline", "cohort"})
 #: Wall-clock accounting with a budget the eval count always reaches first.
@@ -104,10 +110,13 @@ class CellSpec:
     model: str
     seed: int
     label: str | None = None
+    strategy: str = SPLIT_STRATEGY
 
     def record(self) -> dict[str, Any]:
-        """The content of ``automil/dev_cell.json``; an unlabelled cell records no label."""
-        return {key: value for key, value in asdict(self).items() if not (key == "label" and value is None)}
+        """The content of ``automil/dev_cell.json``; an unlabelled devcv cell records neither."""
+        defaults = {"label": None, "strategy": SPLIT_STRATEGY}
+        return {key: value for key, value in asdict(self).items()
+                if not (key in defaults and value == defaults[key])}
 
 
 def _read_yaml_mapping(path: Path, what: str) -> dict[str, Any]:
@@ -135,9 +144,11 @@ def _check_label(label: str | None) -> None:
 
 
 def _resolve(raw: Mapping[str, Any], path: Path, task: str, encoder: str, arm: str, seed: int,
-             label: str | None = None) -> CellSpec:
+             label: str | None = None, strategy: str = SPLIT_STRATEGY) -> CellSpec:
     _require_positive_int(seed, "seed")
     _check_label(label)
+    if strategy not in STRATEGIES:
+        raise DevCellError(f"strategy {strategy!r} is not one of {sorted(STRATEGIES)}")
     dataset = raw.get("name")
     if not isinstance(dataset, str) or not dataset:
         raise DevCellError(f"{path} declares no dataset name")
@@ -150,7 +161,12 @@ def _resolve(raw: Mapping[str, Any], path: Path, task: str, encoder: str, arm: s
     if task_spec.get("task_type", "classification") == "survival":
         raise DevCellError(f"task {task!r} is a survival task; dev cells are classification-only")
     dims = (raw.get("encoders") or {}).get("dims") or {}
-    if encoder not in dims:
+    if (arm == TITAN) != (encoder == TITAN):
+        raise DevCellError(f"the titan arm pairs with the titan encoder and only with it; got arm {arm!r} "
+                           f"with encoder {encoder!r}")
+    if arm == TITAN and TITAN not in raw:
+        raise DevCellError(f"{path} declares no titan block, so it has no TITAN slide embeddings")
+    if arm != TITAN and encoder not in dims:
         raise DevCellError(f"encoder {encoder!r} is not in {path} encoders.dims ({sorted(dims)})")
     try:
         family = classification_task_family(task_spec)
@@ -158,20 +174,24 @@ def _resolve(raw: Mapping[str, Any], path: Path, task: str, encoder: str, arm: s
         raise DevCellError(f"{path}: task {task!r}: {exc}") from exc
     framework, model = ARMS[arm]
     stem = f"{dataset}__{task}__{encoder}__{arm}"
-    suffix = ("" if seed == PROTOCOL["seed"] else f"__seed{seed}") + ("" if label is None else f"__{label}")
+    suffix = "".join((
+        "" if seed == PROTOCOL["seed"] else f"__seed{seed}",
+        f"__{STRATEGIES[strategy]}" if STRATEGIES[strategy] else "",
+        "" if label is None else f"__{label}",
+    ))
     return CellSpec(
         cell_name=f"{stem}{suffix}", dataset=dataset, task=task, task_family=family, encoder=encoder,
-        arm=arm, framework=framework, model=model, seed=seed, label=label,
+        arm=arm, framework=framework, model=model, seed=seed, label=label, strategy=strategy,
     )
 
 
 def resolve_cell(
     dataset_yaml: Path, task: str, encoder: str, arm: str, *, seed: int = PROTOCOL["seed"],
-    label: str | None = None,
+    label: str | None = None, strategy: str = SPLIT_STRATEGY,
 ) -> CellSpec:
     """Validate the request against the dataset YAML and name the cell."""
     path = Path(dataset_yaml)
-    return _resolve(_read_yaml_mapping(path, "dataset YAML"), path, task, encoder, arm, seed, label)
+    return _resolve(_read_yaml_mapping(path, "dataset YAML"), path, task, encoder, arm, seed, label, strategy)
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +223,7 @@ def _expand_paths(raw_paths: Mapping[str, str]) -> dict[str, str]:
 
 
 def _data_block(template_data: Mapping[str, Any] | None, raw: Mapping[str, Any],
-                path: Path, task: str, encoder: str) -> dict[str, Any]:
+                path: Path, task: str, encoder: str, strategy: str) -> dict[str, Any]:
     paths = _expand_paths(raw.get("paths") or {})
     missing = [key for key in ("benchmark_dir", "features_base_dir", "mapping_csv") if key not in paths]
     if missing:
@@ -211,23 +231,24 @@ def _data_block(template_data: Mapping[str, Any] | None, raw: Mapping[str, Any],
     return {
         **(template_data or {}),
         "features_dir": f"{paths['features_base_dir']}/features_{encoder}",
-        "splits_dir": f"{paths['benchmark_dir']}/splits/{SPLIT_STRATEGY}/{task}",
+        "splits_dir": f"{paths['benchmark_dir']}/splits/{strategy}/{task}",
         "mapping_csv": paths["mapping_csv"],
         "num_folds": PROTOCOL["split_folds"],
         "seed": PROTOCOL["seed"],
     }
 
 
-def _companion_guard(dataset_yaml: Path, root_var: str, task: str) -> tuple[dict | None, str | None]:
-    """The guard derived from the mounted devcv splits, or ``(None, why there is none)``."""
+def _companion_guard(dataset_yaml: Path, root_var: str, task: str,
+                     strategy: str) -> tuple[dict | None, str | None]:
+    """The guard derived from the cell's mounted splits, or ``(None, why there is none)``."""
     if not os.environ.get(root_var):
-        return None, f"{root_var} is not set, so the devcv splits cannot be found"
+        return None, f"{root_var} is not set, so the {strategy} splits cannot be found"
     benchmark_dir = Path(load_dataset_config(str(dataset_yaml)).benchmark_dir)
-    splits = benchmark_dir / "splits" / SPLIT_STRATEGY / task
+    splits = benchmark_dir / "splits" / strategy / task
     if not splits.is_dir():
-        return None, f"{splits} does not exist (prepare the devcv splits first)"
+        return None, f"{splits} does not exist (prepare the {strategy} splits first)"
     try:
-        guard = derive_guard(benchmark_dir, SPLIT_STRATEGY, task, range(PROTOCOL["split_folds"]))
+        guard = derive_guard(benchmark_dir, strategy, task, range(PROTOCOL["split_folds"]))
     except GuardMarginError as exc:
         raise DevCellError(f"cannot derive the companion guard from {splits}: {exc}") from exc
     return guard, None
@@ -252,6 +273,7 @@ def build_dev_config(
     no_guard: bool = False,
     seed: int = PROTOCOL["seed"],
     label: str | None = None,
+    strategy: str = SPLIT_STRATEGY,
 ) -> dict[str, Any]:
     """The dev cell's ``automil/config.yaml`` as a dict; writes nothing.
 
@@ -264,14 +286,17 @@ def build_dev_config(
     splits are reused as they are, so every seed trains on the same folds; a seed other
     than the protocol's names a replicate cell (``<cell>__seed<N>``). ``label`` names a
     sibling cell with the same inputs in its own folder (``<cell>__<label>``), for a
-    search method that must not share a graph with the agent's attempts.
+    search method that must not share a graph with the agent's attempts. ``strategy``
+    trains on a re-score partition (``devcv_r1``/``devcv_r2``, folder ``<cell>__r1``/``__r2``),
+    so a configuration chosen on devcv can be measured on folds that did not choose it.
+    The titan arm trains the TITAN probe on the slide embeddings (encoder ``titan``).
     """
     dataset_yaml = Path(dataset_yaml)
     repo_root = Path(repo_root).resolve()
     _require_positive_int(eval_budget, "eval_budget")
     _require_positive_int(max_concurrent_per_gpu, "max_concurrent_per_gpu")
     raw = _read_yaml_mapping(dataset_yaml, "dataset YAML")
-    spec = _resolve(raw, dataset_yaml, task, encoder, arm, seed, label)
+    spec = _resolve(raw, dataset_yaml, task, encoder, arm, seed, label, strategy)
     root_var = _root_env_var(raw, dataset_yaml)
     template = copy.deepcopy(_read_yaml_mapping(template_path, "config template"))
 
@@ -287,7 +312,7 @@ def build_dev_config(
         guard = None
         print("dev-cell note: --no-guard given; scoring.guard omitted", file=sys.stderr)
     else:
-        guard, why_not = _companion_guard(dataset_yaml, root_var, task)
+        guard, why_not = _companion_guard(dataset_yaml, root_var, task, strategy)
         if guard is None:
             raise DevCellError(
                 f"no companion guard can be derived: {why_not}; "
@@ -308,12 +333,13 @@ def build_dev_config(
         "project": {"name": spec.cell_name,
                     "description": f"development cell (not a campaign cell): {spec.cell_name}"},
         "task": _task_block(cell, raw),
-        "data": _data_block(template.get("data"), raw, dataset_yaml, task, encoder),
+        "data": _data_block(template.get("data"), raw, dataset_yaml, task, encoder, strategy),
         "encoders": {"primary": encoder, "available": dict(raw["encoders"]["dims"])},
         "metrics": {"primary": track[0], "track": track},
         "scoring": scoring,
         "files": {"editable": [f"{adir_rel}/variants/_policies/*.py"]},
-        "run": {"script": None, "command": _run_command(cell, "discovery"), "mil_model": spec.model},
+        "run": {"script": None, "command": _run_command(cell, "discovery", strategy=strategy),
+                "mil_model": spec.model},
         "training": {"fold_count": len(STAGE_FOLDS["discovery"])},
         "orchestrator": {**(template.get("orchestrator") or {}),
                          "default_timeout_min": ATTEMPT_TIMEOUT_MIN,
@@ -432,12 +458,14 @@ def cmd_materialize(args: argparse.Namespace) -> None:
     out_root = Path(args.out).resolve() if args.out is not None else REPO_ROOT / DEV_ROOT
     dataset_yaml = Path(args.dataset).resolve()
     try:
-        spec = resolve_cell(dataset_yaml, args.task, args.encoder, args.arm, seed=args.seed, label=args.label)
+        spec = resolve_cell(dataset_yaml, args.task, args.encoder, args.arm, seed=args.seed, label=args.label,
+                            strategy=args.strategy)
         config = build_dev_config(
             dataset_yaml, args.task, args.encoder, args.arm,
             template_path=REPO_ROOT / TEMPLATE, eval_budget=args.eval_budget,
             max_concurrent_per_gpu=args.max_concurrent_per_gpu,
             repo_root=REPO_ROOT, out_root=out_root, no_guard=args.no_guard, seed=args.seed, label=args.label,
+            strategy=args.strategy,
         )
         cell_dir = out_root / spec.cell_name
         status = write_dev_cell(cell_dir, config, spec.record())
@@ -486,6 +514,10 @@ def build_parser() -> argparse.ArgumentParser:
     materialize.add_argument("--label", default=None,
                              help="name a sibling cell with the same inputs in its own folder "
                                   "(<cell>__<label>), e.g. optuna for the menu-AutoML arm")
+    materialize.add_argument("--strategy", choices=sorted(STRATEGIES), default=SPLIT_STRATEGY,
+                             help="the partition to train on (default %(default)s); a re-score partition "
+                                  "makes a sibling cell with a __r1 / __r2 suffix that re-measures a "
+                                  "configuration on folds that did not choose it")
     materialize.add_argument("--no-guard", action="store_true",
                              help="write the cell without a companion guard (without it, a cell whose "
                                   "devcv splits cannot be found is refused)")

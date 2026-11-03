@@ -31,8 +31,8 @@ COSINE_EPOCHS,   then a per-step cosine to 0 over COSINE_EPOCHS x the
 STEP_ANNEAL      steps epoch 0 took (1.0 until epoch 0 ends), times
                  STEP_ANNEAL ratio from its epoch on
 MIN_EPOCHS       should_stop: bool(default and epoch >= MIN_EPOCHS)      all
-UNFREEZE         wrap_optimizer(_for) moves the feature projection to    all; DTFD tier 1 only
-(e1, e2, f)      its own param group; step() applies f up to epoch e1,
+UNFREEZE         wrap_optimizer(_for) moves the feature projection to    all but TITAN;
+(e1, e2, f)      its own param group; step() applies f up to epoch e1,   DTFD tier 1 only
                  a linear ramp to 1 by e2. Projection = the 2-D weights
                  taking the most inputs, which must be the features'
                  width (raised otherwise), each with the 1-D parameter
@@ -368,9 +368,9 @@ class Recipe(PolicyVariant):
         def switched_on(name):
             return getattr(self, name) not in (None, False, 0)
 
-        if self.ARM not in ("abmil", "clam_mb", "dtfd_mil", "simple_mil"):
+        if self.ARM not in ("abmil", "clam_mb", "dtfd_mil", "simple_mil", "titan"):
             raise ValueError(
-                "Recipe.ARM must be abmil, clam_mb, dtfd_mil or simple_mil; got " + repr(self.ARM)
+                "Recipe.ARM must be abmil, clam_mb, dtfd_mil, simple_mil or titan; got " + repr(self.ARM)
             )
         unit = ("strictly between 0 and 1", lambda v: real(v) and 0.0 < v < 1.0)
         tiles = ("a whole number of at least 1", lambda v: whole(v, 1))
@@ -405,7 +405,15 @@ class Recipe(PolicyVariant):
                     "Recipe." + name + " must be " + ("off (None) or " if may_be_off else "")
                     + rule + "; got " + repr(value)
                 )
-        if self.ARM == "simple_mil":
+        if self.ARM == "titan":
+            for name in ("MAX_TILES", "KEEP_FRAC", "UNFREEZE", "BODY_LR_SCALE"):
+                if switched_on(name):
+                    raise ValueError(
+                        "Recipe." + name + " is refused on titan: its bag is one slide embedding and "
+                        "its model one linear layer, so there are no tiles to cut and no projection "
+                        "or body to regroup"
+                    )
+        elif self.ARM == "simple_mil":
             for name in ("MAX_TILES", "KEEP_FRAC"):
                 if switched_on(name):
                     raise ValueError(
