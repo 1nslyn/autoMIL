@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Search a dev cell with Optuna's TPE sampler: the menu-AutoML arm.
+"""Search a dev cell with Optuna: TPE, optionally after a shared quasi-random design.
 
     python benchmarks/scripts/dev_optuna.py run <cell_dir> --n-trials 60 --in-flight 4
-    python benchmarks/scripts/dev_optuna.py status <cell_dir>
+    python benchmarks/scripts/dev_optuna.py run <cell_dir> --design 96 --n-trials 97
+    python benchmarks/scripts/dev_optuna.py status <cell_dir> --budget 30 --budget 60
+    python benchmarks/scripts/dev_optuna.py replay <cell_dir> --budget 30 --budget 60 --out best.json
 
 Every trial is one attempt of the cell, proposed and submitted through the batch
 driver's path (``dev_loop.drive_entry``), so the framework's admissibility, purity
@@ -19,11 +21,19 @@ driver resumes: a trial whose attempt is still running is re-attached to it (the
 study re-issues its draw through ``enqueue_trial``), and a trial whose submit never
 completed is marked failed. ``--n-trials`` counts submitted attempts, crashed ones
 included: a crash is the search's own cost, as it is for an agent.
+
+``--design N`` queues the first N attempts of the arm's shared Sobol design
+(``dev_optuna_space.design``) ahead of the sampler, once per study: every task
+that runs the same design runs the same attempts, so attempts compare across
+tasks. ``replay`` writes the best attempt within each budget as a batch file
+(``dev_cell.py batch``), so a re-score-partition cell can re-measure exactly
+the configurations the study chose.
 """
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import math
 import sys
 import time
@@ -49,6 +59,8 @@ GUARD_KEY = "guard"
 #: The constraint a scored trial carries: at most 0 is feasible (the guard passed).
 GUARD_PASS, GUARD_FAIL = -1.0, 1.0
 NODE_ATTR, NAME_ATTR = "node_id", "name"
+#: The shared design's position of a queued attempt, and the attempt's recipe as the cell received it.
+DESIGN_ATTR, ATTEMPT_ATTR = "design_index", "attempt"
 WAITING_STATUSES = frozenset({"pending", "running"})
 DEFAULT_BUDGETS = (30,)
 
@@ -135,16 +147,29 @@ def study_path(adir: Path, study_name: str = DEFAULT_STUDY) -> Path:
     return Path(adir) / STUDY_DIRNAME / f"{study_name}.journal"
 
 
-def open_study(adir: Path, study_name: str = DEFAULT_STUDY, *, seed: int = 0) -> optuna.Study:
-    """The cell's study: created on first use, reopened from its journal afterwards."""
+def open_study(adir: Path, study_name: str = DEFAULT_STUDY, *, seed: int = 0,
+               startup: int = N_STARTUP_TRIALS) -> optuna.Study:
+    """The cell's study: created on first use, reopened from its journal afterwards.
+
+    ``startup`` is how many completed trials TPE waits for before it models the space;
+    queued design attempts count among them."""
     path = study_path(adir, study_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     storage = optuna.storages.JournalStorage(optuna.storages.journal.JournalFileBackend(str(path)))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ExperimentalWarning)  # multivariate TPE and the constant liar
-        sampler = TPESampler(seed=seed, n_startup_trials=N_STARTUP_TRIALS, multivariate=True, constant_liar=True)
+        sampler = TPESampler(seed=seed, n_startup_trials=startup, multivariate=True, constant_liar=True)
     return optuna.create_study(study_name=study_name, storage=storage, direction="maximize",
                                sampler=sampler, load_if_exists=True)
+
+
+def enqueue_design(study: optuna.Study, points: Sequence[Mapping[str, Any]]) -> int:
+    """Queue a shared design's attempts in order, once per study; how many were queued now."""
+    if any(DESIGN_ATTR in trial.user_attrs for trial in study.get_trials(deepcopy=False)):
+        return 0
+    for index, point in enumerate(points):
+        study.enqueue_trial(dict(point), user_attrs={DESIGN_ATTR: index})
+    return len(points)
 
 
 def submitted_nodes(study: optuna.Study) -> frozenset[str]:
@@ -185,8 +210,7 @@ def resume(study: optuna.Study, cell: Cell, settings: Settings, *, log: Log) -> 
         if node_id is None or name is None:
             log(f"{_stamp()} trial {frozen.number} never reached the cell: marked failed")
             continue
-        study.enqueue_trial(frozen.params, user_attrs={NODE_ATTR: node_id, NAME_ATTR: name,
-                                                       "resumed_from": frozen.number})
+        study.enqueue_trial(frozen.params, user_attrs={**frozen.user_attrs, "resumed_from": frozen.number})
         trial = study.ask()
         _SPACE.sample(trial, cell.arm, positive_share=settings.positive_share)  # realizes the enqueued draw
         running[trial.number] = (trial, node_id)
@@ -226,6 +250,7 @@ def _ask(study: optuna.Study, cell: Cell, settings: Settings, running: Running, 
         sample = _SPACE.sample(trial, cell.arm, positive_share=settings.positive_share)
         name = trial_name(trial.number)
         trial.set_user_attr(NAME_ATTR, name)
+        trial.set_user_attr(ATTEMPT_ATTR, {"constants": dict(sample.constants), "hparams": dict(sample.hparams)})
         try:
             node_id = cell.submit(attempt_entry(name, sample))
         except Exception:
@@ -303,6 +328,30 @@ def format_status(study: optuna.Study, *, budgets: Sequence[int] = DEFAULT_BUDGE
     return "\n".join(lines)
 
 
+def replay_entries(study: optuna.Study, budgets: Sequence[int]) -> list[dict[str, Any]]:
+    """A batch file re-running the best attempt within each budget, each attempt once, root first."""
+    rows = trial_rows(study)
+    attempts = {trial.user_attrs[NODE_ATTR]: trial.user_attrs.get(ATTEMPT_ATTR)
+                for trial in study.get_trials(deepcopy=False) if NODE_ATTR in trial.user_attrs}
+    chosen: dict[str, tuple[TrialRow, list[int]]] = {}
+    for budget in budgets:
+        best = best_within(rows, budget)
+        if best is not None:
+            chosen.setdefault(best.name, (best, []))[1].append(budget)
+    entries: list[dict[str, Any]] = [{"name": ROOT_NAME, "parent": None, "desc": ROOT_DESC}]
+    for row, within in chosen.values():
+        attempt = attempts[row.node_id]
+        if attempt is None:
+            raise DevOptunaError(f"{row.name} ({row.node_id}) records no attempt to replay")
+        sample = _SPACE.Sample({}, attempt["constants"], attempt["hparams"])
+        entries.append({
+            "name": row.name, "parent": ROOT_NAME,
+            "desc": f"best of the first {'/'.join(map(str, within))} of {study.study_name}: {_SPACE.describe(sample)}",
+            "axis": AXIS, "kind": KIND, "constants": attempt["constants"], "hparams": attempt["hparams"],
+        })
+    return entries
+
+
 # ---------------------------------------------------------------------------
 # A real cell
 # ---------------------------------------------------------------------------
@@ -349,7 +398,10 @@ def _emit(line: str) -> None:
 def cmd_run(args: argparse.Namespace) -> None:
     cell, adir = bind_cell(Path(args.cell_dir))
     settings = Settings(args.n_trials, args.in_flight, args.positive_share, args.poll_seconds)
-    study = open_study(adir, args.study, seed=args.seed)
+    study = open_study(adir, args.study, seed=args.seed, startup=args.startup)
+    if args.design:
+        queued = enqueue_design(study, _SPACE.design(cell.arm, args.design, seed=args.design_seed))
+        _emit(f"{_stamp()} design: {queued} attempts queued" if queued else f"{_stamp()} design: already queued")
     run(study, cell, settings, log=_emit)
 
 
@@ -358,6 +410,15 @@ def cmd_status(args: argparse.Namespace) -> None:
     if not study_path(adir, args.study).is_file():
         raise DevOptunaError(f"no study {args.study!r} under {adir / STUDY_DIRNAME}")
     print(format_status(open_study(adir, args.study), budgets=tuple(args.budget or DEFAULT_BUDGETS)))
+
+
+def cmd_replay(args: argparse.Namespace) -> None:
+    adir, _ = _LOOP.load_cell(Path(args.cell_dir).resolve())
+    if not study_path(adir, args.study).is_file():
+        raise DevOptunaError(f"no study {args.study!r} under {adir / STUDY_DIRNAME}")
+    entries = replay_entries(open_study(adir, args.study), tuple(args.budget))
+    Path(args.out).write_text(json.dumps(entries, indent=2) + "\n")
+    print(f"{len(entries) - 1} attempts written to {args.out}")
 
 
 def _positive_int(text: str) -> int:
@@ -382,12 +443,24 @@ def _build_parser() -> argparse.ArgumentParser:
     run_cmd.add_argument("--study", default=DEFAULT_STUDY)
     run_cmd.add_argument("--seed", type=int, default=0, help="the sampler's seed")
     run_cmd.add_argument("--poll-seconds", type=float, default=60.0)
+    run_cmd.add_argument("--startup", type=_positive_int, default=N_STARTUP_TRIALS,
+                         help=f"completed trials before TPE models the space (default {N_STARTUP_TRIALS})")
+    run_cmd.add_argument("--design", type=_positive_int, default=None,
+                         help="queue the first N attempts of the arm's shared Sobol design before TPE draws")
+    run_cmd.add_argument("--design-seed", type=int, default=0, help="the design's scramble seed (default 0)")
     run_cmd.set_defaults(func=cmd_run)
     status = sub.add_parser("status", help="list the study's attempts and the best within each budget")
     status.add_argument("cell_dir")
     status.add_argument("--study", default=DEFAULT_STUDY)
     status.add_argument("--budget", type=_positive_int, action="append", help="a budget to report (repeatable)")
     status.set_defaults(func=cmd_status)
+    replay = sub.add_parser("replay", help="write the best attempt within each budget as a batch file")
+    replay.add_argument("cell_dir")
+    replay.add_argument("--study", default=DEFAULT_STUDY)
+    replay.add_argument("--budget", type=_positive_int, action="append", required=True,
+                        help="a budget whose best attempt to replay (repeatable)")
+    replay.add_argument("--out", required=True, help="the batch file to write")
+    replay.set_defaults(func=cmd_replay)
     return parser
 
 

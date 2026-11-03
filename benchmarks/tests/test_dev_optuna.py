@@ -53,86 +53,105 @@ def study():
     return optuna.create_study(direction="maximize", sampler=optuna.samplers.RandomSampler(seed=0))
 
 
-def off_draw(space, arm: str, **overrides) -> dict:
-    """A draw with every switch off and every hyperparameter native (the learning rate at its default)."""
-    params = {name: None for name in {**space.COMMON_CONSTANTS, **space.ARM_CONSTANTS[arm]}}
-    field, default = space.NATIVE_LR[arm]
-    return {**params, "UNFREEZE": "off", field: default,
-            **{name: space.NATIVE for name in space.ARM_HPARAMS[arm]}, **overrides}
+def low_point(space, arm: str, **overrides) -> dict:
+    """Every dimension at the bottom of its range: every switch off, every trainer knob at its low end."""
+    point = space.design(arm, 1, points=lambda n, d, seed: [[0.0] * d])[0]
+    return {**point, **overrides}
+
+
+def draw(space, arm: str, positive_share=None, **overrides):
+    return space.sample(FixedTrial(low_point(space, arm, **overrides)), arm, positive_share=positive_share)
+
+
+ALL_ARMS = (*ARMS, "titan")
+FRAMEWORK = {"abmil": "abmil", "clam_mb": "clam", "dtfd_mil": "dtfd", "simple_mil": "nnmil", "titan": "titan"}
 
 
 # ---------------------------------------------------------------------------
-# The menu
+# The space
 # ---------------------------------------------------------------------------
-@pytest.mark.parametrize("arm", ARMS)
-def test_the_native_run_is_a_point_of_every_arms_menu(space, arm):
-    for choices in {**space.COMMON_CONSTANTS, **space.ARM_CONSTANTS[arm]}.values():
-        assert None in choices
-    assert space.UNFREEZE["off"] is None
-    assert all(space.NATIVE in choices for choices in space.ARM_HPARAMS[arm].values())
+@pytest.mark.parametrize("arm", ALL_ARMS)
+def test_the_trainer_knobs_are_the_campaigns_tunable_set_minus_the_identity_locks(space, arm):
+    from autobench.campaign import EXPECTED_IDENTITY_LOCKED_HPARAMS
+    from autobench.pipeline.search_space import declared_knobs
 
-    sample = space.sample(FixedTrial(off_draw(space, arm)), arm)
-    field, default = space.NATIVE_LR[arm]
-    assert sample.constants == {} and sample.hparams == {field: default}
-    assert space.describe(sample) == f"{field}={default:g}"
+    switch_names = {dim.name for dim in space._SWITCHES + space._TILES + space._UNFREEZE + space._BODY}
+    trainer = {dim.name for dim in space.dims(arm)} - switch_names
+    left_out = {"optimizer"} if arm == "clam_mb" else set()
+    assert trainer == set(declared_knobs(FRAMEWORK[arm])) - set(EXPECTED_IDENTITY_LOCKED_HPARAMS) - left_out
 
 
-def test_switches_map_to_recipe_constants_and_hparams_by_the_arms_own_names(space):
-    draw = off_draw(space, "dtfd_mil", EMA_DECAY=0.998, UNFREEZE="8-16-0.1", MAX_TILES=512, droprate_2=0.7, wd=1e-3)
-    sample = space.sample(FixedTrial(draw), "dtfd_mil")
-    assert sample.constants == {"EMA_DECAY": 0.998, "MAX_TILES": 512, "UNFREEZE": (8, 16, 0.1)}
-    assert sample.hparams == {"lr": 1e-4, "wd": 1e-3, "droprate_2": 0.7}
-    assert sample.params["UNFREEZE"] == "8-16-0.1"  # the study records the key, the recipe gets the tuple
-    assert space.describe(sample) == "EMA_DECAY=0.998, MAX_TILES=512, UNFREEZE=(8, 16, 0.1), lr=0.0001, wd=0.001, droprate_2=0.7"
-    fine = space.sample(FixedTrial(off_draw(space, "dtfd_mil", EMA_DECAY=0.9995)), "dtfd_mil")
-    assert space.describe(fine).startswith("EMA_DECAY=0.9995,")  # never rounded to 1
+@pytest.mark.parametrize("arm", ALL_ARMS)
+def test_the_low_point_switches_nothing_on(space, arm):
+    sample = draw(space, arm)
+    assert sample.constants == {}
+    assert set(sample.hparams) <= {dim.name for dim in space._TRAINER[arm]}
 
 
-def test_tile_caps_only_where_the_bag_seam_is_live_and_the_body_scale_only_on_nnmil(space):
-    assert set(space.ARM_CONSTANTS["simple_mil"]) == {"BODY_LR_SCALE"}
+def test_switches_map_to_the_composite_recipes_constants(space):
+    sample = draw(space, "dtfd_mil", EMA_ON=True, EMA_RATE=0.002, LS_EPS=0.1, WARMUP_ON=True, WARMUP_STEPS=128,
+                  WARMUP_START=0.1, COSINE_ON=True, COSINE_EPOCHS=40, ANNEAL_ON=True, ANNEAL_EPOCH=10,
+                  ANNEAL_RATIO=0.2, MIN_EPOCHS=12, TILE_CAP_ON=True, MAX_TILES=512, KEEP_ON=True, KEEP_FRAC=0.5,
+                  UNFREEZE_ON=True, UNFREEZE_AT=8, UNFREEZE_RAMP=8, UNFREEZE_FROM=0.1)
+    assert sample.constants == {
+        "EMA_DECAY": pytest.approx(0.998), "LS_EPS": 0.1, "WARMUP_STEPS": 128, "WARMUP_START": 0.1,
+        "COSINE_EPOCHS": 40, "STEP_ANNEAL": (10, 0.2), "MIN_EPOCHS": 12, "MAX_TILES": 512, "KEEP_FRAC": 0.5,
+        "UNFREEZE": (8, 16, 0.1),
+    }
+    assert space.describe(sample).startswith("EMA_DECAY=0.998, LS_EPS=0.1, WARMUP_STEPS=128,")
+
+
+def test_clam_keeps_its_top_and_bottom_b_tiles_when_the_bag_is_cut(space):
+    assert draw(space, "clam_mb", TILE_CAP_ON=True, MAX_TILES=300, B=12).constants["MIN_TILES"] == 12
+    assert "MIN_TILES" not in draw(space, "clam_mb", B=12).constants
+    assert "inst_loss" not in draw(space, "clam_mb", inst_loss="ce").hparams  # ce is CLAM's native instance loss
+    assert draw(space, "clam_mb", inst_loss="svm").hparams["inst_loss"] == "svm"
+
+
+def test_each_switch_lives_only_where_its_seam_does(space):
+    names = {arm: {dim.name for dim in space.dims(arm)} for arm in ALL_ARMS}
     for arm in ("abmil", "clam_mb", "dtfd_mil"):
-        assert set(space.ARM_CONSTANTS[arm]) == {"MAX_TILES"}
-    sample = space.sample(FixedTrial(off_draw(space, "simple_mil", BODY_LR_SCALE=0.1, batch_size=4)), "simple_mil")
-    assert sample.constants == {"BODY_LR_SCALE": 0.1}
-    assert sample.hparams == {"learning_rate": 3e-4, "batch_size": 4}
+        assert {"MAX_TILES", "KEEP_FRAC", "UNFREEZE_AT"} <= names[arm] and "BODY_LR_SCALE" not in names[arm]
+    assert {"BODY_LR_SCALE", "UNFREEZE_AT"} <= names["simple_mil"] and "MAX_TILES" not in names["simple_mil"]
+    assert not {"MAX_TILES", "KEEP_FRAC", "UNFREEZE_AT", "BODY_LR_SCALE"} & names["titan"]
 
 
 def test_class_balancing_is_offered_only_with_a_positive_share(space):
-    plain = space.sample(FixedTrial(off_draw(space, "abmil")), "abmil")
-    assert "BALANCED" not in plain.params
-    on = space.sample(FixedTrial(off_draw(space, "abmil", BALANCED=True)), "abmil", positive_share=0.438)
+    assert "BALANCED" not in draw(space, "abmil", BALANCED=True).params
+    on = draw(space, "abmil", positive_share=0.438, BALANCED=True)
     assert on.constants == {"POSITIVE_SHARE": 0.438} and on.params["BALANCED"] is True
-    off = space.sample(FixedTrial(off_draw(space, "abmil", BALANCED=False)), "abmil", positive_share=0.438)
-    assert off.constants == {}
+    assert draw(space, "abmil", positive_share=0.438, BALANCED=False).constants == {}
 
 
-@pytest.mark.parametrize("arm, share", [("titan", None), ("abmil", 1.0), ("abmil", 0.0), ("abmil", "0.4")])
-def test_sample_refuses_an_arm_without_a_menu_or_a_share_outside_the_unit_interval(space, arm, share):
+@pytest.mark.parametrize("arm, share", [("transmil", None), ("abmil", 1.0), ("abmil", 0.0), ("abmil", "0.4")])
+def test_sample_refuses_an_arm_without_a_space_or_a_share_outside_the_unit_interval(space, arm, share):
     with pytest.raises(ValueError):
-        space.sample(FixedTrial(off_draw(space, "abmil")), arm, positive_share=share)
+        space.sample(FixedTrial(low_point(space, "abmil")), arm, positive_share=share)
 
 
-def test_the_learning_rate_spans_a_quarter_to_four_times_the_arms_default(space):
-    assert space.LR_SPAN == 4.0
-    edge = space.sample(FixedTrial(off_draw(space, "abmil", lr=5e-4 * 4)), "abmil")
-    assert edge.hparams == {"lr": 2e-3}
-    with pytest.warns(UserWarning, match=r"out of the range.*high=0\.002.*low=0\.000125"):
-        space.sample(FixedTrial(off_draw(space, "abmil", lr=5e-4 * 8)), "abmil")
+@pytest.mark.parametrize("arm", ALL_ARMS)
+def test_a_shared_design_is_the_same_attempts_on_every_task(space, arm):
+    first, again = space.design(arm, 16, seed=3), space.design(arm, 16, seed=3)
+    assert first == again and len(first) == 16 and first != space.design(arm, 16, seed=4)
+    assert space.design(arm, 12, seed=3) == first[:12]  # a longer design extends a shorter one
+    for point in first:
+        binary = space.sample(FixedTrial(point), arm, positive_share=0.4)
+        multiclass = space.sample(FixedTrial(point), arm)
+        assert binary.hparams == multiclass.hparams
+        assert {k: v for k, v in binary.constants.items() if k != "POSITIVE_SHARE"} == multiclass.constants
 
 
-@pytest.mark.parametrize("arm", ARMS)
-def test_a_drawn_attempt_is_a_policy_the_sealed_seam_validators_accept(space, arm):
-    """Twenty random draws name only the template's constants; one of them instantiates as a policy."""
-    recipe = load_script("dev_recipe")
-    template = REPO_ROOT / "benchmarks" / "experiments" / "dev" / "_recipes" / "composite.py"
-    known = set(recipe._constant_nodes(recipe._recipe_class(recipe.ast.parse(template.read_text()))))
+@pytest.mark.parametrize("arm", ALL_ARMS)
+def test_every_drawn_attempt_is_a_policy_the_sealed_seam_validators_accept(space, arm, tmp_path):
+    """Thirty draws, design points and random draws alike, each instantiate as the composite policy."""
+    from _recipe_probe import recipe_class
+
     study = optuna.create_study(sampler=optuna.samplers.RandomSampler(seed=1))
-    samples = [space.sample(study.ask(), arm, positive_share=0.4) for _ in range(20)]
-    assert all(set(sample.constants) <= known for sample in samples)
-    richest = max(samples, key=lambda sample: len(sample.constants))
-    text = recipe.instantiate_recipe(template, name="t000", constants={**richest.constants, "ARM": arm},
-                                     node_id="node_0002", base_commit="abc1234", created_at="2026-10-21T00:00:00")
-    assert "class Recipe" in text
+    samples = [space.sample(FixedTrial(point), arm, positive_share=0.4) for point in space.design(arm, 15)]
+    samples += [space.sample(study.ask(), arm, positive_share=0.4) for _ in range(15)]
+    for index, sample in enumerate(samples):
+        (tmp_path / str(index)).mkdir()
+        recipe_class(tmp_path / str(index), ARM=arm, **sample.constants)()
 
 
 # ---------------------------------------------------------------------------
@@ -234,7 +253,7 @@ def test_a_crashed_attempt_is_a_failed_trial_that_still_counts_against_the_budge
     assert len(driver.submitted_nodes(study)) == 3
 
 
-def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_never_submitted(driver, tmp_path):
+def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_never_submitted(driver, space, tmp_path):
     world = World()
     cell = world.cell(driver)
     settings = driver.Settings(n_trials=4, in_flight=2)
@@ -258,7 +277,7 @@ def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_
     assert len(complete) == 2 and len(driver.submitted_nodes(reopened)) == 2
     for trial in complete:
         entry = world.entries[trial.user_attrs["node_id"]]
-        assert trial.params["EMA_DECAY"] == entry.constants.get("EMA_DECAY")  # the same draw, re-issued
+        assert space.sample(FixedTrial(trial.params), "abmil").constants == entry.constants  # the same draw, re-issued
         assert trial.values == [world.nodes[trial.user_attrs["node_id"]]["primary_value"]]
     assert driver._ask(reopened, cell, settings, {}, log=noop).keys() and len(driver.submitted_nodes(reopened)) == 4
 
@@ -282,6 +301,42 @@ def test_status_lists_trials_in_submission_order_with_the_best_within_each_budge
     assert "best of the first 3" in text and "best of the first 6" in text and "t000" in text
 
 
+def test_a_shared_design_is_enqueued_once_and_runs_before_the_sampler_draws(driver, space):
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.RandomSampler(seed=0))
+    points = space.design("abmil", 4, seed=7)
+    assert driver.enqueue_design(study, points) == 4
+    assert driver.enqueue_design(study, points) == 0  # a restarted driver finds the design already queued
+    world = World()
+    driver.run(study, world.cell(driver), driver.Settings(n_trials=6, in_flight=2), sleep=lambda _: world.finish(k=2),
+               log=noop)
+    trials = sorted(study.get_trials(), key=lambda trial: trial.number)
+    assert [trial.user_attrs.get("design_index") for trial in trials] == [0, 1, 2, 3, None, None]
+    for trial, point in zip(trials, points):
+        expected = space.sample(FixedTrial(point), "abmil")
+        assert world.entries[trial.user_attrs["node_id"]].constants == expected.constants
+        assert world.entries[trial.user_attrs["node_id"]].hparams == expected.hparams
+
+
+def test_replay_names_the_best_attempt_within_each_budget_once_with_the_root_first(driver):
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.RandomSampler(seed=0))
+    world = World()
+    driver.run(study, world.cell(driver), driver.Settings(n_trials=8, in_flight=2), sleep=lambda _: world.finish(k=2),
+               log=noop)
+    rows = driver.trial_rows(study)
+    entries = driver.replay_entries(study, budgets=(2, 4, 8))
+    assert entries[0] == {"name": "baseline", "parent": None, "desc": driver.ROOT_DESC}
+    picked = [driver.best_within(rows, budget) for budget in (2, 4, 8)]
+    assert [entry["name"] for entry in entries[1:]] == list(dict.fromkeys(row.name for row in picked if row))
+    by_node = {trial.user_attrs["node_id"]: trial for trial in study.get_trials()}
+    for entry in entries[1:]:
+        row = next(row for row in rows if row.name == entry["name"])
+        attempt = world.entries[row.node_id]
+        assert entry["parent"] == "baseline" and entry["axis"] == "optuna" and entry["kind"] == "hp"
+        assert entry["constants"] == json.loads(json.dumps(attempt.constants))  # the journal keeps JSON
+        assert entry["hparams"] == attempt.hparams
+        assert entry["desc"].startswith("best of ") and by_node[row.node_id].user_attrs["attempt"]
+
+
 # ---------------------------------------------------------------------------
 # A real dev cell: the attempt goes through the batch driver's path
 # ---------------------------------------------------------------------------
@@ -300,7 +355,7 @@ def test_bind_cell_submits_a_drawn_attempt_through_the_batch_path_and_judges_it_
         cell.submit(driver.root_entry())  # a second root is refused, not skipped
     seed_root_result(cell_dir)
 
-    sample = space.sample(FixedTrial(off_draw(space, "abmil", EMA_DECAY=0.998)), "abmil")
+    sample = draw(space, "abmil", EMA_ON=True, EMA_RATE=0.002)
     node_id = cell.submit(driver.attempt_entry("t000", sample))
     node = cell.nodes()[node_id]
     assert node["parent_id"] == ROOT_ID and "recipe:t000" in node["techniques"]
