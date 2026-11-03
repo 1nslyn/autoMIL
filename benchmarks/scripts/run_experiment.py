@@ -80,11 +80,20 @@ def parse_args() -> argparse.Namespace:
             "directory instead of the dataset YAML's default benchmark_dir."
         ),
     )
-    p.add_argument(
+    prep_mode = p.add_mutually_exclusive_group()
+    prep_mode.add_argument(
         "--skip-prep", "--skip_prep", dest="skip_prep", action="store_true",
         help=(
             "Use an already prepared benchmark root without creating or updating "
             "dataset_csv, splits, features, nnmil, or titan artifacts."
+        ),
+    )
+    prep_mode.add_argument(
+        "--prepare-only", "--prepare_only", dest="prepare_only", action="store_true",
+        help=(
+            "Run the data preparation this experiment would run (splits, "
+            "features, and the arm's own artifacts), then exit without training "
+            "or writing results."
         ),
     )
     p.add_argument(
@@ -675,14 +684,15 @@ def summary_to_result_json(
 def _prepare_data(exp_cfg, ds, benchmark_dir: str) -> None:
     """Prepare everything one experiment trains from: the shared split/feature
     artifacts, then the arm's own (TITAN manifest or nnMIL-family plan).
-    TITAN skips the tile-encoder H5->PT step (no "features" key), so it
-    passes no encoder_keys.
+
+    The single call site for normal runs and ``--prepare-only``, so the two
+    cannot prepare with different arguments. TITAN skips the tile-encoder
+    H5->PT step (no "features" key), so it passes no encoder_keys.
 
     Runs hold an exclusive lock on the benchmark root while they prepare:
     split and plan files are not written atomically, and two runs preparing
-    for the first time at once (concurrent attempts, or several cells of one
-    cohort, which share its benchmark root) would otherwise let one read a
-    file the other is still writing.
+    a strategy for the first time at once (parallel re-scores of two cells)
+    would otherwise let one read a file the other is still writing.
     """
     os.makedirs(benchmark_dir, exist_ok=True)
     with open(os.path.join(benchmark_dir, ".prepare.lock"), "a") as lock:
@@ -881,6 +891,9 @@ def main() -> None:
     # Ensure data is prepared (arm-specific artifacts included).
     if not args.skip_prep:
         _prepare_data(exp_cfg, ds, benchmark_dir)
+    if args.prepare_only:
+        print(f"  --prepare-only: data preparation complete under {benchmark_dir}; no training run.")
+        return
 
     # Run the experiment
     if framework == Framework.CLAM:

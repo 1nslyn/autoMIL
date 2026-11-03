@@ -276,6 +276,9 @@ def test_vendored_nnmil_metric_layer_is_not_modified():
         "benchmarks/lib/nnMIL/training/trainers/survival_trainer.py",
         "benchmarks/lib/nnMIL/training/trainers/survival_porpoise_trainer.py",
         "benchmarks/lib/nnMIL/training/callbacks/early_stopping.py",
+        # Reads bags through the opt-in bag cache; test_bag_cache pins the
+        # dataset items byte-identical with and without it.
+        "benchmarks/lib/nnMIL/data/dataset.py",
     }
     base = _git("merge-base", "HEAD", "origin/main").stdout.strip()
     if base:

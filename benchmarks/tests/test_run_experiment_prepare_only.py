@@ -1,8 +1,8 @@
-"""``run_experiment.py`` prepares an experiment's data before it trains.
+"""``run_experiment.py --prepare-only`` runs the data preparation of a normal run and stops.
 
 No data, no GPU: the preparation functions and the runners are spies, so the
-tests see which preparation calls a run makes, and with which arguments,
-without preparing or training anything.
+tests compare which preparation calls a normal run and a prepare-only run make,
+and with which arguments, without preparing or training anything.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class ReachedTraining(Exception):
 @pytest.fixture(scope="module")
 def run_experiment_mod() -> ModuleType:
     script = Path(__file__).resolve().parents[1] / "scripts" / "run_experiment.py"
-    name = "run_experiment_prepare"
+    name = "run_experiment_prepare_only"
     spec = importlib.util.spec_from_file_location(name, script)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -84,7 +84,7 @@ def _argv(tmp_path, framework, task="brca", *extra):
     return [
         "run_experiment.py", "--dataset", "x", "--task", task, "--encoder", encoder,
         "--model", framework, "--framework", framework,
-        "--strategy", "devcv", "--benchmark-dir", str(tmp_path / "bench"),
+        "--strategy", "devcv_r1", "--benchmark-dir", str(tmp_path / "bench"),
         "--n_folds", "3", "--seed", "7", *extra,
     ]
 
@@ -105,12 +105,17 @@ CASES = [
 
 
 @pytest.mark.parametrize(("framework", "task"), CASES)
-def test_a_run_prepares_the_shared_artifacts_then_the_arms_own(
+def test_prepare_only_makes_the_preparation_calls_of_a_normal_run(
     run_experiment_mod, prep_calls, monkeypatch, tmp_path, framework, task,
 ):
     with pytest.raises(ReachedTraining):
         _run(run_experiment_mod, monkeypatch, _argv(tmp_path, framework, task))
+    normal_run = list(prep_calls)
+    prep_calls.clear()
 
+    _run(run_experiment_mod, monkeypatch, _argv(tmp_path, framework, task, "--prepare-only"))
+
+    assert prep_calls == normal_run
     expected = {"clam": ["prepare_all"], "titan": ["prepare_all", "prepare_titan"]}
     assert [name for name, _ in prep_calls] == expected.get(
         framework, ["prepare_all", "prepare_nnmil"])
@@ -119,17 +124,35 @@ def test_a_run_prepares_the_shared_artifacts_then_the_arms_own(
 def test_the_preparation_arguments_come_from_the_resolved_experiment(
     run_experiment_mod, prep_calls, monkeypatch, tmp_path,
 ):
-    with pytest.raises(ReachedTraining):
-        _run(run_experiment_mod, monkeypatch, _argv(tmp_path, "nnmil", "os"))
+    _run(run_experiment_mod, monkeypatch, _argv(tmp_path, "nnmil", "os", "--prepare-only"))
     (_, prepare_all_kwargs), (_, nnmil_kwargs) = prep_calls
-    assert prepare_all_kwargs["strategies"] == ("devcv",)
+    assert prepare_all_kwargs["strategies"] == ("devcv_r1",)
     assert prepare_all_kwargs["encoder_keys"] == ["uni_v2"]
     assert prepare_all_kwargs["benchmark_dir"] == str(tmp_path / "bench")
     assert (prepare_all_kwargs["seed"], prepare_all_kwargs["n_splits"]) == (7, 3)
-    assert nnmil_kwargs["strategy"] == "devcv"
+    assert nnmil_kwargs["strategy"] == "devcv_r1"
     assert (nnmil_kwargs["seed"], nnmil_kwargs["n_splits"]) == (7, 3)
     assert nnmil_kwargs["survival_loss"] == "nllsurv"
     assert (nnmil_kwargs["event_col"], nnmil_kwargs["time_col"]) == ("OS_event", "OS_time")
+
+
+def test_prepare_only_does_not_train_or_write_results(
+    run_experiment_mod, prep_calls, monkeypatch, tmp_path, capsys,
+):
+    _run(run_experiment_mod, monkeypatch, _argv(tmp_path, "clam", "brca", "--prepare-only"))
+    assert not (tmp_path / "result.json").exists()
+    assert "--prepare-only" in capsys.readouterr().out
+
+
+def test_prepare_only_refuses_skip_prep(
+    run_experiment_mod, prep_calls, monkeypatch, tmp_path, capsys,
+):
+    argv = _argv(tmp_path, "clam", "brca", "--prepare-only", "--skip-prep")
+    with pytest.raises(SystemExit) as exit_info:
+        _run(run_experiment_mod, monkeypatch, argv)
+    assert exit_info.value.code != 0
+    assert "not allowed with" in capsys.readouterr().err
+    assert prep_calls == []
 
 
 def test_skip_prep_still_skips_every_preparation_call(
@@ -144,9 +167,9 @@ def test_skip_prep_still_skips_every_preparation_call(
 def test_two_runs_prepare_one_benchmark_root_one_at_a_time(
     run_experiment_mod, monkeypatch, tmp_path,
 ):
-    """Split and plan files are not written atomically, so two runs preparing
-    for the first time at once (concurrent attempts, or two cells of one
-    cohort) would let one read a file the other is still writing."""
+    """Split and plan files are not written atomically, so two runs preparing a
+    strategy for the first time at once (parallel re-scores of two cells) would
+    let one read a file the other is still writing."""
     import threading
     import time
     from types import SimpleNamespace
@@ -167,7 +190,7 @@ def test_two_runs_prepare_one_benchmark_root_one_at_a_time(
     monkeypatch.setattr(PREPARE_TITAN, lambda **kwargs: None)
     exp_cfg = SimpleNamespace(
         framework=run_experiment_mod.Framework.TITAN, encoder_key="titan",
-        train=SimpleNamespace(seed=42), n_folds=5, strategy="devcv",
+        train=SimpleNamespace(seed=42), n_folds=5, strategy="devcv_r1",
         task=SimpleNamespace(name="kras"),
     )
     ds = SimpleNamespace(mapping_csv="m.csv", features_base_dir="f")

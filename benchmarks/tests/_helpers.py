@@ -43,6 +43,16 @@ def make_test_ds(**kwargs):
                 train_cohorts=[],
                 test_cohorts=[],
             ),
+            "devcv_r1": StrategyDef(
+                name="devcv_r1",
+                train_cohorts=[],
+                test_cohorts=[],
+            ),
+            "devcv_r2": StrategyDef(
+                name="devcv_r2",
+                train_cohorts=[],
+                test_cohorts=[],
+            ),
         },
         task_strategy_feasibility={
             "brca": ["standard"],

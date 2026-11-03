@@ -1,0 +1,74 @@
+name: tcga_skcm
+description: "TCGA-SKCM — HPO-distillation development cohort, off the paper roster"
+
+paths:
+  data_root: "${AUTOBENCH_TCGA_SKCM_ROOT}"
+  wsi_dir: "${data_root}/wsi"
+  mapping_csv: "${data_root}/normalized_manifest.csv"
+  output_dir: "${data_root}/trident_output"
+  # The HPO program's own prepared artefacts (task CSVs, splits, CLAM .pt bags),
+  # kept out of the cohort's shared benchmark directory.
+  benchmark_dir: "${AUTOBENCH_HPO_BENCH_ROOT}/tcga_skcm"
+  features_base_dir: "${output_dir}/20x_224px_0px_overlap"
+
+tasks:
+  nras:
+    label_col: "NRAS_binary"
+    label_map:
+      0: "wildtype"
+      1: "mutant"
+    n_classes: 2
+
+split_strategies:
+  standard:
+    train_cohorts: []
+    test_cohorts: []
+  # Five-fold CV inside standard fold 0's development slides, all tested on its
+  # test slides; devcv is what a study searches on, devcv_r1/devcv_r2 re-measure
+  # its picks on fresh folds of the same slides (autobench.pipeline.splits).
+  devcv:
+    train_cohorts: []
+    test_cohorts: []
+  devcv_r1:
+    train_cohorts: []
+    test_cohorts: []
+  devcv_r2:
+    train_cohorts: []
+    test_cohorts: []
+
+task_strategy_feasibility:
+  nras: ["standard", "devcv", "devcv_r1", "devcv_r2"]
+
+slide_id_column: "slide_name"
+slide_id_transform: "strip_svs"
+wsi_extension: null
+case_id_column: "sample_names"
+status_column: null
+status_value: null
+
+encoders:
+  models:
+    "paige-ai/Virchow2": "virchow2"
+    "bioptimus/H-optimus-1": "hoptimus1"
+    "MahmoodLab/UNI2-h": "uni_v2"
+  dims:
+    virchow2: 2560
+    hoptimus1: 1536
+    uni_v2: 1536
+
+clam_models:
+  - clam_mb
+
+nnmil_models:
+  - simple_mil
+
+abmil_models:
+  - abmil
+
+dtfd_models:
+  - dtfd_mil
+
+extraction:
+  magnification: 20
+  patch_size: 224
+  batch_size: 64
