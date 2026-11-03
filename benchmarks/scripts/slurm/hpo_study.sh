@@ -33,6 +33,8 @@ umask 007
 bin=$UV_PROJECT_ENVIRONMENT/bin
 state=$cell/automil/orchestrator/gpu_state.json
 
+# The cell's run command starts with a bare `python`: the environment's.
+export PATH=$bin:$PATH
 export AUTOBENCH_BAG_CACHE=${SLURM_TMPDIR:?}/bag_cache
 export AUTOMIL_VISIBLE_GPUS=0 AUTOMIL_MAX_CONCURRENT_PER_GPU=$in_flight
 
