@@ -62,14 +62,25 @@ import torch
 #: and reclaimed by the scheduler when the job ends.
 _ENV_VAR = "AUTOBENCH_BAG_CACHE"
 
-#: Identity of the DERIVATION, not just the source bytes. ``read_bag_from_h5``
-#: pins a dataset key and a dtype; change either and the source file's identity
-#: does not move, so every warm cache would keep serving the OLD derivation
-#: while the code claims the new one. That is precisely how the per-fold results
-#: cache burned this project once already -- it fingerprints configuration and
-#: never the code version, so a code-motivated re-run silently returned stale
-#: numbers. BUMP THIS whenever read_bag_from_h5 changes what it produces.
-_DERIVATION = "features|float32|v1"
+#: Version of what ``read_from_h5`` produces. BUMP THIS whenever it changes.
+_VERSION = "v1"
+
+
+def derivation(key: str, dtype: object) -> str:
+    """Identity of the DERIVATION, not just the source bytes.
+
+    A read pins a dataset key and a dtype (``None`` keeps the stored one); change
+    either and the source file's identity does not move, so every warm cache would
+    keep serving the OLD derivation while the code claims the new one. That is
+    precisely how the per-fold results cache burned this project once already -- it
+    fingerprints configuration and never the code version, so a code-motivated re-run
+    silently returned stale numbers.
+    """
+    return f"{key}|{'stored' if dtype is None else np.dtype(dtype).name}|{_VERSION}"
+
+
+#: The bag every tile arm trains on: ``features`` as float32.
+_DERIVATION = derivation("features", np.float32)
 
 #: Filesystems where this cache is actively harmful, not merely slow.
 #:
@@ -167,17 +178,22 @@ def _cache_dir_is_usable(cache_dir: str) -> bool:
     return True
 
 
-def read_bag_from_h5(h5_path: str) -> np.ndarray:
-    """The uncached read -- the exact bytes every arm has always trained on.
+def read_from_h5(h5_path: str, key: str = "features", dtype: object = np.float32) -> np.ndarray:
+    """The uncached read of dataset ``key`` -- the exact bytes the arms have always trained on.
 
-    Changing the dataset key or the dtype here changes the derivation; bump
-    ``_DERIVATION`` in the same commit or warm caches will serve the old one.
+    ``dtype`` None keeps the stored dtype. Changing what this produces changes the
+    derivation; bump ``_VERSION`` in the same commit or warm caches serve the old one.
     """
     with h5py.File(h5_path, "r") as f:
-        return np.asarray(f["features"][:], dtype=np.float32)
+        return np.asarray(f[key][:], dtype=dtype)
 
 
-def _cache_key(h5_path: str) -> str:
+def read_bag_from_h5(h5_path: str) -> np.ndarray:
+    """The uncached bag: ``features`` as float32."""
+    return read_from_h5(h5_path, "features", np.float32)
+
+
+def _cache_key(h5_path: str, token: str | None = None) -> str:
     """Identity of the SOURCE file and of the DERIVATION applied to it.
 
     Size, inode and mtime are in the key, so regenerating features invalidates
@@ -194,7 +210,7 @@ def _cache_key(h5_path: str) -> str:
     stat = os.stat(h5_path)
     payload = (
         f"{os.path.realpath(h5_path)}|{stat.st_dev}|{stat.st_ino}"
-        f"|{stat.st_size}|{stat.st_mtime_ns}|{_DERIVATION}"
+        f"|{stat.st_size}|{stat.st_mtime_ns}|{_DERIVATION if token is None else token}"
     )
     return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -227,18 +243,30 @@ def read_bag(h5_path: str) -> torch.Tensor:
 
     Identical bytes either way -- only where they are read from changes.
     """
+    return read_array(h5_path, "features", np.float32)
+
+
+def read_array(h5_path: str, key: str = "features", dtype: object = np.float32) -> torch.Tensor:
+    """Return dataset ``key`` of one H5 file as ``dtype`` (None: as stored), memory-mapped when cached.
+
+    Identical bytes either way -- only where they are read from changes. Each key and
+    dtype is its own derivation, so a file's features and coords never share an entry.
+    """
+    def uncached() -> np.ndarray:
+        return read_from_h5(h5_path, key, dtype)
+
     cache_dir = os.environ.get(_ENV_VAR)
     if not cache_dir or _disabled:
-        return torch.from_numpy(read_bag_from_h5(h5_path))
+        return torch.from_numpy(uncached())
 
     if not _cache_dir_is_usable(cache_dir):
-        return torch.from_numpy(read_bag_from_h5(h5_path))
+        return torch.from_numpy(uncached())
 
     try:
-        cached = os.path.join(cache_dir, _cache_key(h5_path) + ".npy")
+        cached = os.path.join(cache_dir, _cache_key(h5_path, derivation(key, dtype)) + ".npy")
     except OSError as exc:  # source vanished mid-run; let the H5 read report it
         _warn_once("stat", f"cannot stat {h5_path} ({exc})")
-        return torch.from_numpy(read_bag_from_h5(h5_path))
+        return torch.from_numpy(uncached())
 
     if os.path.exists(cached):
         try:
@@ -255,7 +283,7 @@ def read_bag(h5_path: str) -> torch.Tensor:
             # taking down a training worker.
             _warn_once("reread", f"unreadable cache entry ({exc}); rebuilding")
 
-    array = read_bag_from_h5(h5_path)
+    array = uncached()
     try:
         _write_atomically(cached, array)
     except OSError as exc:

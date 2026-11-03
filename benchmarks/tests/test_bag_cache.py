@@ -263,8 +263,9 @@ def test_arms_call_the_cache(bag, monkeypatch):
     line contains "read_bag(", so it holds for any function of that name --
     including one that reads the H5 directly and never imports this module.
 
-    Both are the arms that read chunked H5. CLAM reads contiguous .pt and nnMIL
-    reads through its vendored loader, which is why neither is covered here.
+    Both are the arms that read chunked H5 through autobench's own datasets. CLAM
+    reads contiguous .pt and is not cached; nnMIL's vendored loader is covered by
+    ``test_nnmil_items_are_identical_with_and_without_the_cache``.
     """
     from autobench.pipeline.abmil import dataset as abmil_ds
     from autobench.pipeline.dtfd import dataset as dtfd_ds
@@ -533,17 +534,71 @@ def test_no_consumer_mutates_a_returned_bag():
         r"copy_|clamp_|zero_|fill_|normal_|masked_fill_|scatter_)\()"
     )
     offenders = []
-    for rel in (
-        "abmil/train.py", "abmil/survival_train.py",
-        "dtfd/train.py", "dtfd/eval.py", "dtfd/survival_train.py",
+    pipeline = BENCHMARKS_ROOT / "src" / "autobench" / "pipeline"
+    for path in (
+        pipeline / "abmil/train.py", pipeline / "abmil/survival_train.py",
+        pipeline / "dtfd/train.py", pipeline / "dtfd/eval.py", pipeline / "dtfd/survival_train.py",
+        BENCHMARKS_ROOT / "lib/nnMIL/data/dataset.py",
     ):
-        path = BENCHMARKS_ROOT / "src" / "autobench" / "pipeline" / rel
         for n, line in enumerate(path.read_text().splitlines(), 1):
             if inplace.search(line) and "device" not in line:
-                offenders.append(f"{rel}:{n}: {line.strip()}")
+                offenders.append(f"{path.relative_to(BENCHMARKS_ROOT)}:{n}: {line.strip()}")
 
     assert not offenders, (
         "in-place write to a bag; under copy-on-write this converts shared "
         "reclaimable page cache into unreclaimable cgroup-charged memory:\n  "
         + "\n  ".join(offenders)
     )
+
+
+def _features_and_coords(tmp_path):
+    """One H5 holding float32 features and int64 coords, chunked like the feature store."""
+    feats = np.random.default_rng(1).standard_normal((9, 4)).astype("float32")
+    coords = np.arange(18, dtype="int64").reshape(9, 2)
+    path = tmp_path / "slide.h5"
+    with h5py.File(path, "w") as f:
+        f.create_dataset("features", data=feats, chunks=(1, 4))
+        f.create_dataset("coords", data=coords, chunks=(1, 2))
+    return str(path)
+
+
+def test_each_key_is_its_own_entry_and_keeps_its_stored_dtype(tmp_path, monkeypatch):
+    path = _features_and_coords(tmp_path)
+    monkeypatch.delenv("AUTOBENCH_BAG_CACHE", raising=False)
+    plain = [bag_cache.read_array(path, key, None) for key in ("features", "coords")]
+    cache = _enable(monkeypatch, tmp_path)
+    for _ in range(2):  # the first read populates, the second comes off the mapping
+        cached = [bag_cache.read_array(path, key, None) for key in ("features", "coords")]
+        assert all(a.dtype == b.dtype and torch.equal(a, b) for a, b in zip(plain, cached))
+    assert [tensor.dtype for tensor in plain] == [torch.float32, torch.int64]
+    assert len(list(cache.glob("*.npy"))) == 2
+    # The tile arms' bag is the same derivation as before, so warm caches stay valid.
+    assert bag_cache._DERIVATION == bag_cache.derivation("features", np.float32) == "features|float32|v1"
+
+
+def test_nnmil_items_are_identical_with_and_without_the_cache(tmp_path, monkeypatch):
+    """nnMIL's vendored loader reads features and coords through the cache, byte for byte."""
+    import pandas as pd
+
+    import autobench.pipeline.nnmil._imports  # noqa: F401  (puts benchmarks/lib on sys.path)
+    from nnMIL.data.dataset import UnifiedMILDataset
+
+    path = _features_and_coords(tmp_path)
+    dataset = object.__new__(UnifiedMILDataset)
+    dataset.__dict__.update(
+        df=pd.DataFrame({"slide_id": ["slide"], "label": [1]}), slide_id_col="slide_id", label_col="label",
+        is_tcga_features_root=False, features_dirs=[str(tmp_path)], split="val", use_original_length=False,
+        max_seq_length=None, transform=None, task_type="classification", label_to_idx={0: 0, 1: 1},
+        dataset_name="unit", seed=42,
+    )
+    monkeypatch.delenv("AUTOBENCH_BAG_CACHE", raising=False)
+    plain = dataset[0]
+    cache = _enable(monkeypatch, tmp_path)
+    for _ in range(2):
+        cached = dataset[0]
+        assert torch.equal(plain[0], cached[0]) and torch.equal(plain[1], cached[1])
+        assert torch.equal(plain[2], cached[2]) and torch.equal(plain[3], cached[3]) and plain[4:] == cached[4:]
+    assert len(list(cache.glob("*.npy"))) == 2
+    with h5py.File(path) as f:
+        assert torch.equal(plain[0], torch.from_numpy(f["features"][:]).float())
+        assert torch.equal(plain[1], torch.from_numpy(f["coords"][:]).float())

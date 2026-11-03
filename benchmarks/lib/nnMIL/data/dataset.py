@@ -17,6 +17,8 @@ import numpy as np
 from torch.utils.data import Dataset
 from tqdm import tqdm
 
+from autobench.pipeline import bag_cache
+
 
 class UnifiedMILDataset(Dataset):
     """
@@ -358,10 +360,9 @@ class UnifiedMILDataset(Dataset):
         if h5_path is None or not os.path.exists(h5_path):
             raise FileNotFoundError(f"Feature file not found for {file_id}")
         
-        # Load features
-        with h5py.File(h5_path, 'r') as f:
-            features = torch.from_numpy(f['features'][:]).float()
-            coords = torch.from_numpy(f['coords'][:]).float()
+        # Load features (autobench: through the opt-in bag cache, identical bytes either way)
+        features = bag_cache.read_array(h5_path, 'features', None).float()
+        coords = bag_cache.read_array(h5_path, 'coords', None).float()
         
         # Apply sequence length handling based on split and settings
         # Rules (same as GenericMILDataset):
