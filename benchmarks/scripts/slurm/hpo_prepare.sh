@@ -6,8 +6,8 @@
 #
 # HPO_ENV names the host file that exports HPO_REPO, UV_PROJECT_ENVIRONMENT,
 # AUTOBENCH_HPO_BENCH_ROOT and the cohort roots (no credentials). Submit from
-# anywhere:
-#   sbatch --account=rrg-jma --export=ALL,HPO_ENV=<file> \
+# anywhere (on fir, rrg-jma is a GPU allocation; a CPU job goes to def-jma-ab):
+#   sbatch --account=def-jma-ab --export=ALL,HPO_ENV=<file> \
 #       benchmarks/scripts/slurm/hpo_prepare.sh <dataset yaml>:<task> [...]
 #
 #SBATCH --job-name=hpo_prepare

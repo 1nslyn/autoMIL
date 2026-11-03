@@ -36,9 +36,15 @@ split_strategies:
   devcv:
     train_cohorts: []
     test_cohorts: []
+  devcv_r1:
+    train_cohorts: []
+    test_cohorts: []
+  devcv_r2:
+    train_cohorts: []
+    test_cohorts: []
 
 task_strategy_feasibility:
-  subtype_6class: ["standard", "devcv"]
+  subtype_6class: ["standard", "devcv", "devcv_r1", "devcv_r2"]
 
 slide_id_column: "WSI_ID"
 slide_id_transform: null
