@@ -172,7 +172,7 @@ class GPUInfo:
     index: int
     total_mb: int
     free_mb: int
-    utilization: int
+    utilization: int | None  # None on a MIG slice: nvidia-smi prints [N/A]
 
     @property
     def free_gb(self) -> float:
@@ -273,6 +273,10 @@ def _apply_partition(
     return [gpu for gpu in gpus if gpu.index in visible]
 
 
+def _utilization_text(percent: int | None) -> str:
+    return "util n/a" if percent is None else f"{percent}% util"
+
+
 def query_gpus(*, apply_partition: bool = True) -> list[GPUInfo]:
     """Query nvidia-smi for GPU state.
 
@@ -302,7 +306,7 @@ def query_gpus(*, apply_partition: bool = True) -> list[GPUInfo]:
                     index=int(parts[0]),
                     total_mb=int(parts[1]),
                     free_mb=int(parts[2]),
-                    utilization=int(parts[3]),
+                    utilization=None if parts[3] == "[N/A]" else int(parts[3]),
                 ))
         return _apply_partition(gpus, visible)
     except (subprocess.TimeoutExpired, FileNotFoundError, Exception) as e:
@@ -3359,13 +3363,13 @@ class ExperimentOrchestrator:
                     util = gpu.get("utilization_pct", 0)
                     print(
                         f"  GPU {idx}: {sched:.1f}GB schedulable, "
-                        f"{util}% util, running={running_ids}"
+                        f"{_utilization_text(util)}, running={running_ids}"
                     )
         else:
             gpus = query_gpus()
             print("\nGPUs (live):")
             for g in gpus:
-                print(f"  GPU {g.index}: {g.free_gb:.1f}GB free, {g.utilization}% util")
+                print(f"  GPU {g.index}: {g.free_gb:.1f}GB free, {_utilization_text(g.utilization)}")
 
         # Queue
         pending = list(self.queue_dir.glob("*.json"))

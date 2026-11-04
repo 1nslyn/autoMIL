@@ -1,6 +1,8 @@
 """Host-local GPU partitioning for concurrent orchestrators (AUTOMIL_VISIBLE_GPUS)."""
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from automil.backends._orchestrator_daemon import (
@@ -48,3 +50,13 @@ def test_malformed_partition_raises_from_query_not_as_smi_failure(monkeypatch):
     monkeypatch.setenv("AUTOMIL_VISIBLE_GPUS", "0,x")
     with pytest.raises(ValueError, match="AUTOMIL_VISIBLE_GPUS"):
         query_gpus()
+
+
+def test_mig_slice_without_utilization_still_schedules(monkeypatch):
+    # What nvidia-smi prints inside a 3g.40gb job on fir: the parent H100's
+    # memory, and no utilization figure.
+    monkeypatch.setenv("AUTOMIL_VISIBLE_GPUS", "0")
+    smi = subprocess.CompletedProcess([], 0, stdout="0, 81559, 69053, [N/A]\n", stderr="")
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: smi)
+    gpu, = query_gpus()
+    assert (gpu.index, gpu.total_mb, gpu.free_mb, gpu.utilization) == (0, 81559, 69053, None)

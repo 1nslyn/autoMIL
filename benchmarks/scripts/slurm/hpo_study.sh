@@ -1,6 +1,6 @@
 #!/bin/bash
-# One dev cell's Optuna study on one full H100: the cell's orchestrator runs in
-# the background and the study driver (dev_optuna.py run) in the foreground.
+# One dev cell's Optuna study on one GPU: the cell's orchestrator runs in the
+# background and the study driver (dev_optuna.py run) in the foreground.
 # At USR1 (sent DRAIN seconds before the wall by --signal) the driver stops, so
 # no attempt starts that cannot finish; the attempts in flight run to the end,
 # then the orchestrator stops. A successor chained with afterany resumes both
@@ -12,7 +12,9 @@
 #       [--time=72:00:00 --signal=B:USR1@43200] \
 #       benchmarks/scripts/slurm/hpo_study.sh <cell dir> <n trials> <in flight> [dev_optuna run options]
 # The default drain (2 h) fits attempts under 2 h; give a longer wall and drain
-# to an arm whose attempts run longer.
+# to an arm whose attempts run longer. --gpus=nvidia_h100_80gb_hbm3_3g.40gb:1
+# asks for a slice, which starts sooner than a full H100. Keep one GPU type for
+# a whole study: the two types give different folds from the same config.
 #
 #SBATCH --job-name=hpo_study
 #SBATCH --time=24:00:00
