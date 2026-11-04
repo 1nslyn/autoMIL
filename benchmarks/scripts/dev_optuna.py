@@ -156,11 +156,13 @@ def open_study(adir: Path, study_name: str = DEFAULT_STUDY, *, seed: int = 0,
     path = study_path(adir, study_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     storage = optuna.storages.JournalStorage(optuna.storages.journal.JournalFileBackend(str(path)))
+    study = optuna.create_study(study_name=study_name, storage=storage, direction="maximize", load_if_exists=True)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ExperimentalWarning)  # multivariate TPE and the constant liar
-        sampler = TPESampler(seed=seed, n_startup_trials=startup, multivariate=True, constant_liar=True)
-    return optuna.create_study(study_name=study_name, storage=storage, direction="maximize",
-                               sampler=sampler, load_if_exists=True)
+        # Offset by the trials held: a reopened study on the same stream repeats its random startup draws.
+        study.sampler = TPESampler(seed=seed + len(study.get_trials(deepcopy=False)), n_startup_trials=startup,
+                                   multivariate=True, constant_liar=True)
+    return study
 
 
 def enqueue_design(study: optuna.Study, points: Sequence[Mapping[str, Any]]) -> int:

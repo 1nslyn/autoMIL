@@ -288,6 +288,13 @@ def test_a_restarted_driver_resumes_the_running_attempts_and_fails_the_trial_it_
     assert driver._ask(reopened, cell, settings, {}, log=noop).keys() and len(driver.submitted_nodes(reopened)) == 4
 
 
+def test_a_reopened_study_does_not_repeat_the_random_startup_draws(driver, space, tmp_path):
+    first = driver.open_study(tmp_path, "tpe", seed=0).ask()
+    again = driver.open_study(tmp_path, "tpe", seed=0).ask()
+    assert again.number == first.number + 1
+    assert space.sample(again, "abmil").hparams != space.sample(first, "abmil").hparams
+
+
 def test_a_restarted_driver_finishes_a_shared_design_once_per_point(driver, space, tmp_path):
     """Killed with two design attempts in flight and one asked but never submitted."""
     world = World()
