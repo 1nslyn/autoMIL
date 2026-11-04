@@ -30,6 +30,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
+from autobench.pipeline.policy_smoke import CLAM_MIN_INSTANCES
+
 BALANCED = "BALANCED"
 TILE_ARMS = frozenset({"abmil", "clam_mb", "dtfd_mil"})
 PROJECTION_ARMS = frozenset({"abmil", "clam_mb", "dtfd_mil", "simple_mil"})
@@ -206,7 +208,8 @@ def _constants(arm: str, p: Mapping[str, Any], positive_share: float | None) -> 
     if p.get("KEEP_ON"):
         on["KEEP_FRAC"] = p["KEEP_FRAC"]
     if arm == "clam_mb" and ("MAX_TILES" in on or "KEEP_FRAC" in on):
-        on["MIN_TILES"] = p["B"]          # CLAM's instance branch takes the top and bottom B tiles
+        # CLAM's instance branch takes the top and bottom B tiles; submit's smoke asks for at least its own floor.
+        on["MIN_TILES"] = max(p["B"], CLAM_MIN_INSTANCES)
     if p.get("UNFREEZE_ON"):
         on["UNFREEZE"] = (p["UNFREEZE_AT"], p["UNFREEZE_AT"] + p["UNFREEZE_RAMP"], p["UNFREEZE_FROM"])
     if p.get("BODY_ON"):

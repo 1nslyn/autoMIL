@@ -148,16 +148,18 @@ def test_every_recipe_switch_is_off_in_some_design_points_and_on_in_others(space
 
 
 @pytest.mark.parametrize("arm", ALL_ARMS)
-def test_every_drawn_attempt_is_a_policy_the_sealed_seam_validators_accept(space, arm, tmp_path):
-    """Thirty draws, design points and random draws alike, each instantiate as the composite policy."""
-    from _recipe_probe import recipe_class
+def test_every_drawn_attempt_passes_the_policy_smoke_that_submit_runs(space, arm, tmp_path):
+    """The whole 96-point design and random draws: a draw the gate refuses stops the study."""
+    from _recipe_probe import write_recipe
+    from autobench.pipeline.policy_smoke import smoke
 
     study = optuna.create_study(sampler=optuna.samplers.RandomSampler(seed=1))
-    samples = [space.sample(FixedTrial(point), arm, positive_share=0.4) for point in space.design(arm, 15)]
-    samples += [space.sample(study.ask(), arm, positive_share=0.4) for _ in range(15)]
+    samples = [space.sample(FixedTrial(point), arm, positive_share=0.4) for point in space.design(arm, 96)]
+    samples += [space.sample(study.ask(), arm, positive_share=0.4) for _ in range(100)]
     for index, sample in enumerate(samples):
         (tmp_path / str(index)).mkdir()
-        recipe_class(tmp_path / str(index), ARM=arm, **sample.constants)()
+        policy = write_recipe(tmp_path / str(index), ARM=arm, **sample.constants)
+        assert smoke(policy, "classification", FRAMEWORK[arm]) == [], sample.constants
 
 
 # ---------------------------------------------------------------------------

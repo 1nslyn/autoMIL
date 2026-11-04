@@ -7,7 +7,9 @@
 # from the cell's graph and journal, so a chain of these jobs is one study.
 #
 # HPO_ENV names the host file that exports HPO_REPO, UV_PROJECT_ENVIRONMENT,
-# AUTOBENCH_HPO_BENCH_ROOT and the cohort roots (no credentials). Submit:
+# AUTOBENCH_HPO_BENCH_ROOT and the cohort roots (no credentials). It may also
+# export HPO_SCRIPTS, another checkout's benchmarks/scripts: the driver then runs
+# from there while HPO_REPO stays at the commit the cell's root ran. Submit:
 #   sbatch --account=rrg-jma --export=ALL,HPO_ENV=<file> [--dependency=afterany:<job>] \
 #       [--time=72:00:00 --signal=B:USR1@43200] \
 #       benchmarks/scripts/slurm/hpo_study.sh <cell dir> <n trials> <in flight> [dev_optuna run options]
@@ -42,7 +44,7 @@ export AUTOMIL_VISIBLE_GPUS=0 AUTOMIL_MAX_CONCURRENT_PER_GPU=$in_flight
 
 "$bin/automil" --project "$cell" orchestrator start &
 orchestrator=$!
-"$bin/python" benchmarks/scripts/dev_optuna.py run "$cell" \
+"$bin/python" "${HPO_SCRIPTS:-benchmarks/scripts}/dev_optuna.py" run "$cell" \
     --n-trials "$n_trials" --in-flight "$in_flight" "$@" &
 driver=$!
 trap 'echo "$(date -Is) drain: driver stopped"; kill "$driver" 2>/dev/null || true' USR1
