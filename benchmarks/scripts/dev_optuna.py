@@ -63,6 +63,10 @@ NODE_ATTR, NAME_ATTR = "node_id", "name"
 DESIGN_ATTR, ATTEMPT_ATTR = "design_index", "attempt"
 WAITING_STATUSES = frozenset({"pending", "running"})
 DEFAULT_BUDGETS = (30,)
+#: A policy smoke that times out on a loaded node is the shared filesystem's slowness, not the
+#: policy: submit again (the cell resumes the stranded proposal) before taking it as a refusal.
+SMOKE_TIMED_OUT = "smoke run timed out"
+SUBMIT_TRIES = 3
 
 
 def _load_script(stem: str):
@@ -378,10 +382,14 @@ def bind_cell(cell_dir: Path) -> tuple[Cell, Path]:
         return _LOOP.load_graph(adir)["nodes"] if (adir / "graph.json").is_file() else {}
 
     def submit(entry: Entry) -> str:
-        try:
-            outcome = _LOOP.drive_entry(cell_dir, entry)
-        except _LOOP.DevLoopError as exc:
-            raise DevOptunaError(f"the cell refused {entry.name!r}: {exc}") from exc
+        for tries_left in reversed(range(SUBMIT_TRIES)):
+            try:
+                outcome = _LOOP.drive_entry(cell_dir, entry)
+                break
+            except _LOOP.DevLoopError as exc:
+                if tries_left and SMOKE_TIMED_OUT in str(exc):
+                    continue
+                raise DevOptunaError(f"the cell refused {entry.name!r}: {exc}") from exc
         if outcome.action == "skip" or outcome.node_id is None:
             raise DevOptunaError(f"the cell did not take {entry.name!r}: {outcome.line}")
         return outcome.node_id
