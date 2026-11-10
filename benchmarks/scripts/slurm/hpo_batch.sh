@@ -1,7 +1,9 @@
 #!/bin/bash
 # One batch file on one dev cell on one GPU: the cell's orchestrator runs in the
-# background, dev_cell.py batch submits the entries, and the job ends when none
-# of the cell's attempts is left waiting. This re-measures chosen configs on
+# background and dev_cell.py batch submits the entries. A pass skips an entry whose
+# parent has not finished (a fresh cell's configs wait for its root), so the job
+# runs passes until one submits nothing new and none of the cell's attempts is
+# left waiting. This re-measures chosen configs on
 # devcv_r1/devcv_r2 (a study's checkpoints, Phase C2). The batch is idempotent by
 # name, so a later job on the same cell runs only what is new; --dependency=singleton
 # with one job name per cell keeps two orchestrators off one cell.
@@ -37,12 +39,18 @@ export AUTOMIL_VISIBLE_GPUS=0 AUTOMIL_MAX_CONCURRENT_PER_GPU=$in_flight
 orchestrator=$!
 trap '"$bin/automil" --project "$cell" orchestrator stop || true' EXIT
 
-"$bin/python" "${HPO_SCRIPTS:-benchmarks/scripts}/dev_cell.py" batch "$cell" "$batch"
-
-waiting() {
-    "$bin/python" -I -c 'import json, sys
-nodes = json.load(open(sys.argv[1]))["nodes"].values()
-print(sum(n.get("status") in ("pending", "running") for n in nodes))' "$cell/automil/graph.json"
+# Prints "<nodes> <nodes still waiting>" for the cell's graph (none before its first submit).
+count() {
+    "$bin/python" -I -c 'import json, os, sys
+nodes = json.load(open(sys.argv[1]))["nodes"].values() if os.path.exists(sys.argv[1]) else []
+print(len(nodes), sum(n.get("status") in ("pending", "running") for n in nodes))' "$cell/automil/graph.json"
 }
-until [ "$(waiting)" = 0 ] || ! kill -0 "$orchestrator" 2>/dev/null; do sleep 60; done
+while kill -0 "$orchestrator" 2>/dev/null; do
+    read -r before _ <<< "$(count)"
+    "$bin/python" "${HPO_SCRIPTS:-benchmarks/scripts}/dev_cell.py" batch "$cell" "$batch"
+    while read -r after waiting <<< "$(count)" && [ "$waiting" != 0 ] && kill -0 "$orchestrator" 2>/dev/null; do
+        sleep 60
+    done
+    [ "$after" = "$before" ] && break
+done
 echo "$(date -Is) job done: $cell"
