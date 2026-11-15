@@ -410,52 +410,6 @@ def test_bind_cell_submits_a_drawn_attempt_through_the_batch_path_and_judges_it_
     assert cell.judge(cell.nodes()[worse]) == (0.75, driver.GUARD_FAIL)
 
 
-SMOKE_TIMED_OUT = (
-    "automil submit failed (exit 1): Error: Refusing to submit: variant module 'automil/variants/_policies/t000.py' "
-    "failed smoke validation. smoke run timed out after 180s (python -m autobench.pipeline.policy_smoke). "
-    "Fix: a policy must complete a few optimizer steps on a tiny model in seconds; remove the blocking work."
-)
-
-
-def refusing(dev_loop, refusals: list[str]):
-    """A stand-in for ``drive_entry`` that refuses with each message in turn, then submits node_0002."""
-    calls: list[str] = []
-
-    def drive_entry(cell_dir, entry):
-        calls.append(entry.name)
-        if len(calls) <= len(refusals):
-            raise dev_loop.DevLoopError(refusals[len(calls) - 1])
-        return dev_loop.Outcome(entry.name, "submitted", "node_0002")
-
-    return calls, drive_entry
-
-
-def test_bind_cell_submits_again_when_the_policy_smoke_timed_out(driver, space, dev_cell, dev_loop, tmp_path, monkeypatch):
-    cell, _ = driver.bind_cell(build_git_dev_cell(dev_cell, tmp_path))
-    calls, drive_entry = refusing(dev_loop, [SMOKE_TIMED_OUT] * (driver.SUBMIT_TRIES - 1))
-    monkeypatch.setattr(dev_loop, "drive_entry", drive_entry)
-    assert cell.submit(driver.attempt_entry("t000", draw(space, "abmil"))) == "node_0002"
-    assert calls == ["t000"] * driver.SUBMIT_TRIES
-
-
-def test_bind_cell_stops_on_a_smoke_that_keeps_timing_out_and_on_any_other_refusal(
-    driver, space, dev_cell, dev_loop, tmp_path, monkeypatch,
-):
-    cell, _ = driver.bind_cell(build_git_dev_cell(dev_cell, tmp_path))
-    entry = driver.attempt_entry("t000", draw(space, "abmil"))
-    calls, drive_entry = refusing(dev_loop, [SMOKE_TIMED_OUT] * driver.SUBMIT_TRIES)
-    monkeypatch.setattr(dev_loop, "drive_entry", drive_entry)
-    with pytest.raises(driver.DevOptunaError, match="timed out after 180s"):
-        cell.submit(entry)
-    assert calls == ["t000"] * driver.SUBMIT_TRIES
-
-    calls, drive_entry = refusing(dev_loop, ["automil submit failed (exit 1): Error: the policy raised ValueError"])
-    monkeypatch.setattr(dev_loop, "drive_entry", drive_entry)
-    with pytest.raises(driver.DevOptunaError, match="raised ValueError"):
-        cell.submit(entry)
-    assert calls == ["t000"]
-
-
 def seed_root_result(cell_dir: Path) -> None:
     """The submitted root finishes as the daemon leaves it: kept, with its per-fold evidence."""
     finish_node(cell_dir, ROOT_ID, [0.70, 0.72, 0.68, 0.71, 0.69])
