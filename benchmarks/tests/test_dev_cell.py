@@ -120,8 +120,12 @@ def test_dev_config_equals_the_campaign_materializer_on_the_campaign_owned_block
         template_path=repo / LUAD_TEMPLATE, eval_budget=200,
         max_concurrent_per_gpu=4, repo_root=repo, no_guard=True,
     )
-    for block in ("metrics", "registry", "training", "task"):
+    for block in ("metrics", "training", "task"):
         assert dev[block] == campaign[block], block
+    smoke = campaign["registry"]["policy_smoke"]
+    assert dev["registry"] == {
+        **campaign["registry"], "policy_smoke": {**smoke, "timeout_s": dev_cell.SMOKE_TIMEOUT_S},
+    }
     for key in ("formula", "se_multiplier", "accept_margin", "technique_map"):
         assert dev["scoring"][key] == campaign["scoring"][key], key
     assert dev["data"]["num_folds"] == campaign["data"]["num_folds"] == 5
@@ -155,6 +159,14 @@ def test_dev_config_is_a_plain_project_with_its_own_budget_and_policy_folder(dev
     assert "scoring" in config and "guard" not in config["scoring"]
     assert (spec.framework, spec.model) == ("dtfd", "dtfd_mil")
     assert cell_dir == repo / DEV_ROOT / spec.cell_name
+
+
+def test_dev_cells_give_the_policy_smoke_the_time_a_cold_start_on_the_cluster_takes(dev_cell, tmp_path):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    template = yaml.safe_load((repo / LUAD_TEMPLATE).read_text())
+    config, _, _ = build_luad_cell(dev_cell, repo, arm="abmil", eval_budget=150)
+    assert config["registry"]["policy_smoke"]["timeout_s"] == dev_cell.SMOKE_TIMEOUT_S == 900
+    assert config["registry"]["policy_smoke"]["timeout_s"] > template["registry"]["policy_smoke"]["timeout_s"]
 
 
 def test_dev_config_points_the_data_block_at_its_own_dataset_not_the_template_cohort(dev_cell, tmp_path):

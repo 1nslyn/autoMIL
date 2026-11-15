@@ -78,6 +78,10 @@ STRATEGIES: Mapping[str, str] = {SPLIT_STRATEGY: "", "devcv_r1": "r1", "devcv_r2
 DROPPED_TEMPLATE_KEYS = frozenset({"campaign", "activity", "baseline", "cohort"})
 #: Wall-clock accounting with a budget the eval count always reaches first.
 DEV_CAP: Mapping[str, str] = {"mode": "wall_clock", "budget": "90d", "safety_buffer": "1h"}
+#: The policy smoke's limit in a dev cell. Its cold start imports torch from the venv on the
+#: cluster's shared filesystem: 325 s on Rorqual and 142 s on fir, against 8-16 s warm, so the
+#: campaign's 180 s refused a policy whenever the node had dropped those files from its cache.
+SMOKE_TIMEOUT_S = 900
 VIZ_PORT_BASE = 8500
 VIZ_PORT_SPAN = 400
 #: Same ignore list the campaign writes beside every cell's config.
@@ -322,7 +326,7 @@ def build_dev_config(
     registry = dict(template.get("registry") or {})
     smoke = _policy_smoke_for_cell(registry, spec.task_family, spec.framework)
     if smoke is not None:
-        registry = {**registry, "policy_smoke": smoke}
+        registry = {**registry, "policy_smoke": {**smoke, "timeout_s": SMOKE_TIMEOUT_S}}
     scoring = {key: value for key, value in (template.get("scoring") or {}).items() if key != "guard"}
     scoring = {**scoring, "formula": track[0], "se_multiplier": SE_MULTIPLIER}
     if guard is not None:
