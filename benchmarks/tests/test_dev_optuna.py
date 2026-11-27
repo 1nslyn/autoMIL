@@ -374,6 +374,23 @@ def test_replay_names_the_best_attempt_within_each_budget_once_with_the_root_fir
         assert entry["desc"].startswith("best of ") and by_node[row.node_id].user_attrs["attempt"]
 
 
+def test_replay_names_the_given_attempts_once_in_order_after_the_budget_picks(driver):
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.RandomSampler(seed=0))
+    world = World()
+    driver.run(study, world.cell(driver), driver.Settings(n_trials=8, in_flight=2), sleep=lambda _: world.finish(k=2),
+               log=noop)
+    rows = {row.name: row for row in driver.trial_rows(study)}
+    best = driver.best_within(list(rows.values()), 8).name
+    entries = driver.replay_entries(study, budgets=(8,), trials=("t005", best, "t001", "t005"))
+    assert [entry["name"] for entry in entries] == ["baseline", *dict.fromkeys([best, "t005", "t001"])]
+    for entry in entries[1:]:
+        attempt = world.entries[rows[entry["name"]].node_id]
+        assert entry["hparams"] == attempt.hparams
+        assert entry["desc"].startswith("best of the first 8 of " if entry["name"] == best else "replay of ")
+    with pytest.raises(driver.DevOptunaError):
+        driver.replay_entries(study, trials=("t999",))
+
+
 # ---------------------------------------------------------------------------
 # A real dev cell: the attempt goes through the batch driver's path
 # ---------------------------------------------------------------------------

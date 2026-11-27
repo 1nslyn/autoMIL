@@ -334,9 +334,11 @@ def format_status(study: optuna.Study, *, budgets: Sequence[int] = DEFAULT_BUDGE
     return "\n".join(lines)
 
 
-def replay_entries(study: optuna.Study, budgets: Sequence[int]) -> list[dict[str, Any]]:
-    """A batch file re-running the best attempt within each budget, each attempt once, root first."""
+def replay_entries(study: optuna.Study, budgets: Sequence[int] = (),
+                   trials: Sequence[str] = ()) -> list[dict[str, Any]]:
+    """A batch file re-running the best attempt within each budget, then the named attempts, each once, root first."""
     rows = trial_rows(study)
+    by_name = {row.name: row for row in rows}
     attempts = {trial.user_attrs[NODE_ATTR]: trial.user_attrs.get(ATTEMPT_ATTR)
                 for trial in study.get_trials(deepcopy=False) if NODE_ATTR in trial.user_attrs}
     chosen: dict[str, tuple[TrialRow, list[int]]] = {}
@@ -344,15 +346,20 @@ def replay_entries(study: optuna.Study, budgets: Sequence[int]) -> list[dict[str
         best = best_within(rows, budget)
         if best is not None:
             chosen.setdefault(best.name, (best, []))[1].append(budget)
+    for name in trials:
+        if name not in by_name:
+            raise DevOptunaError(f"study {study.study_name} has no attempt named {name!r}")
+        chosen.setdefault(name, (by_name[name], []))
     entries: list[dict[str, Any]] = [{"name": ROOT_NAME, "parent": None, "desc": ROOT_DESC}]
     for row, within in chosen.values():
         attempt = attempts[row.node_id]
         if attempt is None:
             raise DevOptunaError(f"{row.name} ({row.node_id}) records no attempt to replay")
         sample = _SPACE.Sample({}, attempt["constants"], attempt["hparams"])
+        why = f"best of the first {'/'.join(map(str, within))}" if within else f"replay of {row.name}"
         entries.append({
             "name": row.name, "parent": ROOT_NAME,
-            "desc": f"best of the first {'/'.join(map(str, within))} of {study.study_name}: {_SPACE.describe(sample)}",
+            "desc": f"{why} of {study.study_name}: {_SPACE.describe(sample)}",
             "axis": AXIS, "kind": KIND, "constants": attempt["constants"], "hparams": attempt["hparams"],
         })
     return entries
@@ -422,7 +429,9 @@ def cmd_replay(args: argparse.Namespace) -> None:
     adir, _ = _LOOP.load_cell(Path(args.cell_dir).resolve())
     if not study_path(adir, args.study).is_file():
         raise DevOptunaError(f"no study {args.study!r} under {adir / STUDY_DIRNAME}")
-    entries = replay_entries(open_study(adir, args.study), tuple(args.budget))
+    if not (args.budget or args.trial):
+        raise DevOptunaError("name at least one --budget or --trial to replay")
+    entries = replay_entries(open_study(adir, args.study), tuple(args.budget or ()), tuple(args.trial or ()))
     Path(args.out).write_text(json.dumps(entries, indent=2) + "\n")
     print(f"{len(entries) - 1} attempts written to {args.out}")
 
@@ -460,11 +469,13 @@ def _build_parser() -> argparse.ArgumentParser:
     status.add_argument("--study", default=DEFAULT_STUDY)
     status.add_argument("--budget", type=_positive_int, action="append", help="a budget to report (repeatable)")
     status.set_defaults(func=cmd_status)
-    replay = sub.add_parser("replay", help="write the best attempt within each budget as a batch file")
+    replay = sub.add_parser("replay", help="write the best attempt within each budget, or named attempts, "
+                                           "as a batch file")
     replay.add_argument("cell_dir")
     replay.add_argument("--study", default=DEFAULT_STUDY)
-    replay.add_argument("--budget", type=_positive_int, action="append", required=True,
+    replay.add_argument("--budget", type=_positive_int, action="append",
                         help="a budget whose best attempt to replay (repeatable)")
+    replay.add_argument("--trial", action="append", help="an attempt to replay by name, e.g. t042 (repeatable)")
     replay.add_argument("--out", required=True, help="the batch file to write")
     replay.set_defaults(func=cmd_replay)
     return parser
