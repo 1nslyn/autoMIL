@@ -58,6 +58,8 @@ s = json.load(open(sys.argv[1]))
 print(int(s.get("total_running", 0)) + int(s.get("queue_depth", 0)))' "$state"
 }
 until [ "$(in_flight_now)" = 0 ] || ! kill -0 "$orchestrator" 2>/dev/null; do sleep 60; done
-"$bin/automil" --project "$cell" orchestrator stop
+# Signal the orchestrator this job started, not the PID in its file: a link that
+# starts on a finished study gets here before the daemon has written that file.
+kill -TERM "$orchestrator" 2>/dev/null || true
 wait "$orchestrator" || true
 echo "$(date -Is) job done: $cell"
