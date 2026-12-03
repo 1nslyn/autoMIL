@@ -63,3 +63,21 @@ def test_progress_is_the_only_runbook_launch_gate_source() -> None:
     assert "130/130 exact manifest coverage audit" in progress
     assert "Allocation request" in progress
     assert "P-SHARE-1" in progress
+
+
+def test_runbook_passes_the_reproduction_gate_before_any_session_starts() -> None:
+    """open-agent-session refuses without a passing reproduction verdict, and
+    `up` does not run the gate, so both the operator path (section 4) and the
+    manual path (Appendix A) run it after the baseline and before the session."""
+    text = RUNBOOK.read_text()
+    gate = 'campaign_stage.py" run-baseline-reproduction --cell-root "$CELL"'
+
+    up = text.index('campaign_operate.py" up "$CELL"')
+    operator_gate = text.index(gate, up)
+    launch = text.index('campaign_operate.py" launch "$CELL"', up)
+    assert up < operator_gate < launch
+
+    baseline = text.index('campaign_stage.py" run-baseline    --cell-root')
+    manual_gate = text.index(gate, baseline)
+    session = text.index('campaign_stage.py" open-agent-session', baseline)
+    assert baseline < manual_gate < session

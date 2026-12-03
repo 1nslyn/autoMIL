@@ -239,8 +239,8 @@ work around. The underlying per-command forms are preserved in
 are the audit trail and the recovery path when you need to drive one
 transition by hand.
 
-Five subcommands cover the whole cell lifecycle:
-`up → launch → bind → (watch) → finish`.
+Five subcommands and one controller step cover the whole cell lifecycle:
+`up → run-baseline-reproduction → launch → bind → (watch) → finish`.
 
 ### 4a. Bring the cell up
 
@@ -270,6 +270,20 @@ before the formal session can start:
 `up` is idempotent: it skips whatever is already up (existing session or
 windows, registered baseline, live daemon) and re-runs the preflight every
 time. Attach with `tmux attach -t <name>` to watch either window.
+
+Once the `baseline` window reports the baseline registered, run the baseline
+reproduction gate. `up` does not run it, and `bind` refuses without a
+passing verdict, so run it before `launch`:
+
+```bash
+uv run --project "$REPO_ROOT" --package autobench python "$REPO_ROOT/benchmarks/scripts/campaign_stage.py" run-baseline-reproduction --cell-root "$CELL" --gpu 0
+```
+
+It re-runs the manifest's discovery command on folds 0-4, and every fold's
+validation primary value must land within the epsilon in
+`reproduction_policy.json` of the registered baseline (campaign README §3b).
+A failed verdict blocks the session and stays recorded: report it rather
+than superseding it with `--force`.
 
 ### 4b. Launch the formal session
 
@@ -441,6 +455,7 @@ obstacle — **do not work around it.**
 | `manifest differs...` | Your checkout drifted from the frozen roster | `git pull --ff-only`; do not regenerate the manifest |
 | `campaign-launch refusal: ...` | A launch precondition does not hold (CLI version, memory surface, port, prior session evidence, orchestrator) | Fix exactly what it names; never start the session with a bare `claude` |
 | `native baseline is already running` | A lock is held | Wait; check for an orphaned process before retrying |
+| `agent session requires a passing baseline reproduction` | The reproduction gate at the end of 4a has not passed | Run it; if it fails, report it rather than using `--force` |
 | `open the campaign agent session before the first submit` | Step 4c was skipped | Open the session, then restart the agent |
 | `SessionEnd ... required before winner selection` | Claude is still open or its final native sample was not saved | Exit Claude normally; verify the SessionEnd hook succeeded; do not hand-edit the journal |
 | Claude died and cannot re-exit (no SessionEnd recorded) | The runtime was killed before its hook ran | `finish "$CELL" --attest "runtime died before SessionEnd: <cause>"`, which runs `automil activity close` (see 4f and A.5); disclose in `termination_reason` |
@@ -538,6 +553,13 @@ uv run --project "$REPO_ROOT" --package autobench python "$REPO_ROOT/benchmarks/
 Five folds, the arm's own published recipe, outside the 30-attempt budget. It
 takes a lock, so a second invocation refuses rather than double-running. If a
 baseline is already registered it re-verifies and returns — safe to re-run.
+
+Then pass the reproduction gate (campaign README §3b); `open-agent-session` in
+A.3 refuses without a passing verdict:
+
+```bash
+uv run --project "$REPO_ROOT" --package autobench python "$REPO_ROOT/benchmarks/scripts/campaign_stage.py" run-baseline-reproduction --cell-root "$CELL" --gpu 0
+```
 
 ### A.3. Start metering, launch, and open the agent session
 
