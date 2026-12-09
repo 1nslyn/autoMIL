@@ -317,6 +317,21 @@ class TestCollectSummaries:
         assert set(per_fold_frame(summaries)["dataset"]) == {"tcga_hnsc"}
         assert set(summaries_to_frame(summaries)["dataset"]) == {"tcga_hnsc"}
 
+    def test_stale_copy_of_an_experiment_fails_loudly(self, tmp_path):
+        root = str(tmp_path / "bench")
+        _write_summary(root, dataset="CPTAC-GBM", framework=Framework.CLAM,
+                       task_name="tp53", encoder="uni_v2", model_type="clam_mb", seed=42)
+        live = next(
+            os.path.join(d, "summary.json")
+            for d, _, files in os.walk(os.path.join(root, "results")) if "summary.json" in files
+        )
+        backup = os.path.join(root, "results", "_backfill_backup", "clam_mb_tp53")
+        os.makedirs(backup)
+        with open(live) as src, open(os.path.join(backup, "summary.json"), "w") as dst:
+            dst.write(src.read())
+        with pytest.raises(ValueError, match="_backfill_backup"):
+            collect_summaries([root])
+
     def test_root_with_no_results_dir_is_skipped(self, tmp_path):
         empty_root = tmp_path / "no_results_here"
         empty_root.mkdir()
@@ -484,3 +499,26 @@ class TestStaticGridSchemaGaps:
         summaries = collect_summaries([results_tree])
         frame = summaries_to_frame(summaries)
         assert "n_valid_folds" not in frame.columns
+
+
+class TestFinalizeFromDisk:
+    """The orchestrator's aggregated tables cover every experiment on disk."""
+
+    def test_aggregated_csv_includes_survival_experiments(self, tmp_path):
+        from autobench.pipeline.config import BenchmarkConfig
+        from autobench.pipeline.orchestrator import _finalize_from_disk
+
+        bdir = str(tmp_path / "benchmark_5fold")
+        common = dict(dataset="tcga_luad", framework=Framework.ABMIL,
+                      encoder="uni_v2", model_type="abmil", seed=42)
+        _write_summary(bdir, task_name="kras", **common)
+        _write_summary(bdir, task_name="os", task_type="survival",
+                       survival_loss="nllsurv", **common)
+
+        _finalize_from_disk(BenchmarkConfig(dataset="tcga_luad", benchmark_dir=bdir))
+
+        df = pd.read_csv(os.path.join(bdir, "aggregated", "abmil", "standard.csv"))
+        assert sorted(df["task"]) == ["kras", "os"]
+        survival = df[df["task"] == "os"].iloc[0]
+        assert survival["survival_loss"] == "nllsurv"
+        assert survival["test_c_index_mean"] == pytest.approx(0.59)

@@ -1,12 +1,81 @@
 # Changelog
 
-autoMIL: F2-readiness framework refactor.
+Changelog for autoMIL, an autonomous experiment framework for Multiple Instance
+Learning in computational pathology.
 
 > Releases through v1.0 use the phase-based numbering below (`8.0.0` = the v1.0
 > milestone). Post-v1.0 releases follow semver and map to git tags `v1.1.0`,
-> `v1.2.0`, and `v1.2.1`.
+> `v1.2.0`, `v1.2.1`, and `v2.0.0`.
 
-## Unreleased
+## v2.0.0 (2026-10-21, `git tag v2.0.0`)
+
+**Theme: the preprint campaign, single-metric selection, and the dashboard as
+the project site.**
+
+- **Campaign roster reduced from 5 cohorts and 130 cells to 3 cohorts and 78
+  cells (declared 2026-08-23).** The campaign runs `tcga_luad`, `tcga_hnsc` and
+  `cptac_pdac`, with 26 cells per cohort. `tcga_lgg` and `cptac_gbm` were
+  dropped; their dataset configs stay in `benchmarks/datasets/`. `manifest.json`
+  stays a byte-identical 130-row superset, because exporter ports are indexed by
+  manifest row and `manifest_sha256` is pinned into every cell at
+  materialization. `benchmarks/campaigns/preprint_130/active_roster.json` is the
+  census authority: `materialize` builds only roster cells, and campaign-wide
+  counts and set checks are validated against it.
+
+- **The selection freeze applies the discovery freeze's duplicate rule.**
+  Since 2026-08-15 the discovery freeze treats a run that reproduced another
+  run's validation predictions byte for byte as the same measurement, and the
+  repeat gives up its promotion slot. The selection freeze re-derives the
+  promotion roster from the attempt census, and that recheck deduplicated on
+  the candidate identity only, so any cell where the agent repeated a run
+  could not be frozen ("discovery process counts do not reconcile"). The
+  aihub trial hit it in two of its five cells (ABMIL and DTFD, one repeated
+  run each) before any held-out value was read. One function,
+  `unique_complete_sources`, now holds the rule for both freezes, keyed on the
+  candidate identity and on each run's outcome identity (its per-fold
+  prediction hashes, or its primary values for a run without hashes). The
+  selection freeze re-reads that identity from the archived validation
+  results and records it on each attempt of the process evidence (schema 2),
+  so the report checks the roster from the frozen artifact alone. Discovery
+  freezes write the same records as before, so cells that already froze
+  discovery are unaffected.
+
+- **A rehearsal set is frozen and certified on its own.** Leo asked on
+  2026-10-05 for the aihub trial's full life cycle, certification included.
+  Every freeze and certify path required the 78-cell grid, so a rehearsal set
+  could not be certified. `_set_census` now gives one rule, the one the
+  launchers already use: a set with `<name>.roster.json` beside it holds
+  exactly the roster's cells (fewer than 78, never in a set named `runtime`),
+  and any other set holds the whole grid. `freeze_campaign_selections`,
+  `certify_campaign` and the per-cell certification check bind to that census
+  and write the set's own `selection_freeze.json` and
+  `campaign_certification.json`. The freeze validator checks that its count
+  agrees with its cells and sessions. The publication report still requires
+  the 78-cell grid and refuses a rehearsal set. `campaign_manifest.py`
+  `freeze-selections`, `certify-all` and `report` refuse a set directory that
+  does not exist (the set lock would otherwise create it) and name the set in
+  their output. The rehearsal cells share test folds with the final-grid cells
+  of the same ids; certifying them is disclosed in `PROGRESS.md`, and their
+  held-out values stay out of tracked files.
+
+- **Discovery jobs take one GPU, and their wall survives a slow batch.**
+  The agent runs its 30 attempts in batches of 8, 8, 8 and 6, one after
+  another, and the daemon packs each batch onto one GPU, so a job's second
+  GPU sat idle: fir's ABMIL rehearsal ran all 16 attempts of its first two
+  batches on GPU 0 of 2. `campaign_shape.py` spread the attempts over every
+  GPU of the job, so each extra GPU cut the prediction; aihub's DTFD cell
+  was predicted at 10.4 h and took 25.2 h, and 16 of the 28 fir cells
+  shaped onto 2 or 4 GPUs for 24 h would have hit the session deadline and
+  been stranded. The predictor now runs the four batches one after another,
+  each as long as its slowest attempt, with one of them running into the
+  10 h attempt timeout (aihub DTFD's third batch did; Leo decided on
+  2026-10-03 that a cell starts only on a wall that survives one such
+  batch). Every job takes one GPU, 12 cores and 128 GB with a 24 h or 72 h
+  wall (35 and 43 of fir's 78 cells). The cheap/fast preference,
+  `--max-gpus` and the whole-node shape are removed; the finish-only lane
+  moves from 12 h to 24 h; a bare `sbatch` of the job defaults to 24 h; and
+  the job's own cell pick scales a cached-fold baseline time as every other
+  caller does.
 
 - **A workstation without SLURM runs a rehearsal set end to end.** Leo
   decided on 2026-10-01 that aihub (three RTX 6000 Ada, no scheduler) runs
@@ -276,6 +345,9 @@ autoMIL: F2-readiness framework refactor.
   state can no longer fail the all-or-nothing checkout — and glob patterns
   still match.
 
+  The validation-loss checkpoint rule is superseded by `preprint-v4` (above),
+  which selects on the primary validation metric.
+
 - **Adversarial-review fix round 2 (Codex gpt-5.6-sol xhigh, 17 findings —
   16 real, 1 rejected).** The firewall's fold-level seams: held-out-named
   keys inside `validation_folds[*].metrics` now fail the node closed (they
@@ -374,6 +446,8 @@ autoMIL: F2-readiness framework refactor.
   tumor grade tasks across two data sources (TCGA + CPTAC), prioritizing
   classification-task diversity over the old ≥100-OS-deaths hard gate. Grid
   math is unchanged: 165 experiments (33/dataset), 825 fold-trainings.
+  Superseded by the 2026-08-23 roster reduction (top of v2.0.0): the
+  campaign roster is 3 cohorts and 78 cells.
 
 ## v1.2.1 (2026-07-15, `git tag v1.2.1`)
 

@@ -1,7 +1,7 @@
-# Preprint 130-cell campaign operations
+# Preprint campaign operations (130-row manifest, 78-cell active roster)
 
 This directory contains the immutable manifest and the operator entry points for
-the full `automil-preprint-130-v6` campaign. The controller enforces the frozen
+the `automil-preprint-130-v6` campaign. The controller enforces the frozen
 protocol independently for every cell:
 
 - native five-fold baseline on folds `0,1,2,3,4`;
@@ -9,8 +9,8 @@ protocol independently for every cell:
   12-hour agent-active safety cap per cell;
 - promotion of at most 10 unique complete candidates on folds `3,4`;
 - winner selection by the equal-weight mean of validation folds `0` through `4`;
-- one campaign-wide freeze of all 130 validation winners before any held-out
-  read;
+- one freeze of the final grid's 78 validation winners before any held-out
+  read (a rehearsal set is frozen and certified on its own, Section 6);
 - paired baseline-and-winner reveal of the already sealed five-fold held-out
   results.
 
@@ -33,6 +33,19 @@ is archived. An incomplete promotion candidate is ineligible. The native
 baseline wins an exact tie against a searched candidate; searched-candidate
 ties use the stable node ID.
 
+## Active roster
+
+The manifest (`manifest.json`) has 130 rows: 5 cohorts x 26 cells. The campaign
+runs a subset of it, declared in `active_roster.json` on 2026-08-23: three
+cohorts (`tcga_luad`, `tcga_hnsc`, `cptac_pdac`) and 78 cells. `tcga_lgg` and
+`cptac_gbm` were dropped. The manifest stays a byte-identical 130-row superset
+because exporter ports are indexed by manifest row and `manifest_sha256` is
+pinned into every cell at materialization. `active_roster.json` is the census
+authority: every campaign-wide count and set check in the framework and
+launcher is validated against it. Each cohort contributes 26 cells: 13
+classification and 13 survival, where 13 = 4 tile aggregators x 3 encoders + 1
+TITAN arm.
+
 ## 1. Preflight
 
 Run these commands from the repository root with the campaign workspace synced
@@ -44,7 +57,7 @@ uv run python benchmarks/scripts/campaign_manifest.py canary
 ```
 
 `check` rebuilds the canonical roster and compares it with the byte-locked
-manifest. `canary` materializes and audits all 130 roots in a temporary
+manifest. `canary` materializes and audits all 130 manifest rows in a temporary
 directory, checks all 10 arm/task regimes, and starts zero GPU processes.
 The manifest also locks `analysis_plan.json` before certification. It declares
 the task-specific primary metrics, real four-arm tile ranking estimand, separate
@@ -86,7 +99,7 @@ running it on a host with a different `claude --version` is how operators
 usually hit that refusal. Rebuilding is deliberate and rare (a changed source
 payload, or a re-pinned identity, before anything is materialized): delete
 `agent_protocol.json`, run `build`, then `verify`. Never rebuild after
-materialization — the runtime copy is what all 130 cells hash-lock.
+materialization — the runtime copy is what all 78 roster cells hash-lock.
 
 ```bash
 uv run python benchmarks/scripts/campaign_manifest.py materialize \
@@ -94,7 +107,9 @@ uv run python benchmarks/scripts/campaign_manifest.py materialize \
 ```
 
 This creates one restart-safe project under
-`benchmarks/campaigns/preprint_130/runtime/<cell-id>/` for every manifest row.
+`benchmarks/campaigns/preprint_130/runtime/<cell-id>/` for every active-roster
+cell (78 of the 130 manifest rows; off-roster rows are skipped and row indices
+are not renumbered).
 Every cell is identified only by `dataset + task + encoder + arm + seed +
 protocol_version`. Git commits are operational worktree metadata, not campaign
 identity and not a baseline-reuse condition. Re-running materialization
@@ -236,7 +251,7 @@ fix the named precondition, never bypass it. A bare `claude` in the cell root
 is not a formal session: it would run an unpinned, unarchived surface.
 
 Web research tools stay enabled (the frozen policy's RESEARCH step delegates
-WebSearch and WebFetch subagents), identically for all 130 cells; a cell run
+WebSearch and WebFetch subagents), identically for all 78 cells; a cell run
 without network access is a protocol deviation to record in that cell's
 disclosure. Research and diagnosis are ordinary metered agent-active work.
 
@@ -334,30 +349,34 @@ seat; no `~/.claude/CLAUDE.md`; an empty `~/.claude/plugins`; membership of
 
 It classifies every roster cell (`campaign_scan.py`: pending / claimed /
 finishable / stranded / blocked / done), takes the first drivable one
-(finish-only recoveries first), fits the job to the cell
-(`campaign_shape.py`: predicted wall from the cell's baseline elapsed time,
-each packed attempt costing twice the baseline's per-fold time and never
-under 15 minutes, as measured on the rehearsal cells: the CLAM survival
-cell's candidates averaged 52 min against a 25 min per-fold time on
-2026-09-06, the TITAN cell's 16 min against 2 min on 2026-09-04; 30
-attempts packed 8 per GPU, 1, 2 or 4 GPUs, 12 h or 24 h wall, 12 cores and
-128 GB per GPU, a 4-GPU shape takes the whole node's memory; the cheapest
-fitting shape by default, `--prefer fast` for the shortest wall), submits
-it, and only then claims the cell with the new job id. The packing width is
-the launcher's, not the frozen cell config's: `campaign_operate.py` starts
-every daemon with `AUTOMIL_MAX_CONCURRENT_PER_GPU` set to the predictor's
-cap, so the job runs as wide as it was sized. The cap was raised from 4 to
-8 on 2026-09-15 from the four LUAD KRAS rehearsal cells: packed 4 per GPU
-they used 18-21 % of their cores (nnMIL 54 %), 4-5 GB of RAM and 1-1.5 GB
-of VRAM per attempt, and each attempt ran only 1.1-1.2x its serial time.
-Against the registered 78 cells (2026-09-15) cheap gives 33 cells
-1 GPU/12 h, 21 cells 1 GPU/24 h, 20 cells 2 GPU/24 h, 4 cells 4 GPU/24 h
-(about 1,300 GPU-hours predicted, 2,250 allocated), and every cell fits a
-shape. Claims are once-only tombstones:
+(finish-only recoveries first), fits the job to the cell, submits it, and
+only then claims the cell with the new job id. Every job takes one H100,
+12 cores and 128 GB, a quarter of a node. The agent spends its 30 attempts
+in batches of 8, 8, 8 and 6, each started after the one before has ended,
+and the daemon packs a whole batch onto one GPU: `campaign_operate.py`
+starts it with `AUTOMIL_MAX_CONCURRENT_PER_GPU` set to the predictor's cap
+of 8, in place of the frozen cell config's own cap. A second GPU would only
+shorten promotion by one round. The cap was raised from 4 to 8 on
+2026-09-15 from the four LUAD KRAS rehearsal cells: packed 4 per GPU they
+used 18-21 % of their cores (nnMIL 54 %), 4-5 GB of RAM and 1-1.5 GB of
+VRAM per attempt, and each attempt ran only 1.1-1.2x its serial time; on
+fir, eight packed ABMIL attempts used 5.2 cores on average and 56 GB at
+peak (2026-10-03). The wall is the shorter of 24 h and 72 h whose 85 %
+holds the predicted job time (`campaign_shape.py`, from the cell's baseline
+elapsed time): the serial gate, then the four batches one after another,
+each as long as its slowest attempt (twice the baseline's per-fold time and
+never under 15 minutes; measured 0.84-2.24 times on the 2026-10 trial
+cells), one of them running into the 10 h attempt timeout (aihub's DTFD
+cell did in its third batch on 2026-10-02), the ten promotion candidates in
+two rounds, and 2 h for setup and the agent's planning. A finish-only
+recovery takes one GPU for 24 h, which holds the promotion of every cell
+that fits a discovery wall. Against the registered 78 cells (2026-10-03)
+this gives 35 cells a 24 h wall and 43 cells a 72 h wall, and every cell
+fits. Claims are once-only tombstones:
 a queued job holds its claim; a dead job's claim is replaced only after a
 successful cluster-wide `squeue` shows it gone. `--dry-run` prints the
 classification and every cell's shape without submitting; `--cell` picks a
-cell; `--max-gpus` caps the shape.
+cell.
 
 **The job** (`submit_discovery_campaign.sh`) refuses to run a cell whose
 claim does not carry its own id, records the plan's remaining allocation
@@ -408,8 +427,16 @@ The launchers take `--runtime <name>`; logs go to
 `logs/discovery_cells/<name>/`. The shape predictor scales a baseline's time
 back when its retry loaded folds from cache (the ledger total then covers
 only the fresh folds); a baseline whose retry cached every fold has no timing
-and is submitted with `--cell <id> --e5-hours <five-fold hours>`. Nothing from a rehearsal set is mirrored,
-frozen into the campaign selections, or certified.
+and is submitted with `--cell <id> --e5-hours <five-fold hours>`. Nothing from a rehearsal set is mirrored
+or enters the final grid's freeze, certification or report. A complete
+rehearsal set may be frozen and certified on its own (Section 6); its
+`selection_freeze.json` and `campaign_certification.json` stay in its own
+directory, and `report` refuses it. Its cells use the same splits and test
+folds as the final-grid cells with the same ids, so certifying it opens those
+cells' held-out folds before the final grid is frozen. For `runtime-aihub`
+this was decided on 2026-10-05 and is recorded in `PROGRESS.md`. Held-out
+values of a rehearsal set never go into a tracked file, and the trajectory
+audit of Section 6 applies to it as to the grid.
 
 **Session record.** The runtime's own transcript of the cell's session,
 `~/.claude/projects/<cwd>/<session-id>.jsonl` (every user, assistant and
@@ -536,26 +563,42 @@ uv run python benchmarks/scripts/campaign_stage.py finalize-agent-session \
   --agent-session /path/to/agent_session_end.json
 ```
 
-Repeat Sections 3–5 for every manifest cell, using a distinct fresh runtime
+Repeat Sections 3–5 for every active-roster cell, using a distinct fresh runtime
 session identifier each time. Session opening rejects an identifier already
 reserved by a sibling cell, and the global freeze rechecks uniqueness across
-all 130 attestations. Automatic compaction keeps the same metered session;
+all 78 attestations. Automatic compaction keeps the same metered session;
 `/clear` and resumed sessions are not accepted for the formal one-session cell.
 No cell may be certified early.
 
 ## 6. Freeze all selections, then certify
 
-After all 130 cells report `winner-frozen`, atomically bind their validation
-selections into one campaign artifact:
+After every cell of a set reports `winner-frozen`, atomically bind their
+validation selections into one artifact for the set. For the final grid,
+`runtime/`:
 
 ```bash
 uv run python benchmarks/scripts/campaign_manifest.py freeze-selections
 uv run python benchmarks/scripts/campaign_manifest.py certify-all
 ```
 
-Before `selection_freeze.json` exists and contains the exact 130-cell roster,
-one `protocol_version`, 130 immutable session attestations, and the complete
-failure-inclusive search-process evidence, every per-cell
+For a rehearsal set, name it:
+
+```bash
+uv run python benchmarks/scripts/campaign_manifest.py freeze-selections \
+    --output-root benchmarks/campaigns/preprint_130/runtime-aihub
+uv run python benchmarks/scripts/campaign_manifest.py certify-all \
+    --output-root benchmarks/campaigns/preprint_130/runtime-aihub
+```
+
+A set's cells follow the launchers' rule: a set with `<name>.roster.json`
+beside it holds exactly the roster's cells (fewer than 78, and the set may not
+be named `runtime`); any other set holds all 78 grid cells. Both commands
+refuse a set directory that does not exist. Run `freeze-selections` once per
+set: after certification, a second freeze refuses with winner drift.
+
+Before `selection_freeze.json` exists and contains the set's exact roster,
+one `protocol_version`, one immutable session attestation per cell, and the
+complete failure-inclusive search-process evidence, every per-cell
 certification entry point fails closed. `certify-all` is
 restart-safe: it verifies and reveals each frozen winner together with its
 native baseline, emits paired fold deltas, and writes a hashed
@@ -583,9 +626,10 @@ Generate the complete publication artifact only after certification:
 uv run python benchmarks/scripts/campaign_manifest.py report
 ```
 
-This command requires all 130 baseline/winner bundles, derives 30 four-arm tile
-ranking blocks, reports TITAN separately, and fails without writing a report if
-any hash, fold, metric, or cell is missing or inconsistent. It aggregates
+This command runs on the final grid only. It requires all 78 baseline/winner
+bundles, derives 18 four-arm tile ranking blocks, reports TITAN separately, and
+fails without writing a report if any hash, fold, metric, or cell is missing or
+inconsistent; a rehearsal set is refused. It aggregates
 survival c-index within folds and never pools raw risks from independently
 trained fold models.
 
@@ -601,7 +645,7 @@ integrity drift. A declared cell spec that becomes unreadable is held at
 admission (HOLD) and recovers automatically when the file reads again; it is
 never cancelled.
 
-Operate all 130 roots with an external scheduler if desired, but invoke these
+Operate all 78 roots with an external scheduler if desired, but invoke these
 same per-cell commands and preserve the one-GPU-per-training-process contract.
 Never infer campaign progress from directory counts alone; use the validated
 stage ledger and public `status` surface.

@@ -34,9 +34,31 @@ import os
 
 import pandas as pd
 
-from autobench.pipeline.orchestrator import aggregate_results
 
 __all__ = ["collect_summaries", "summaries_to_frame", "per_fold_frame"]
+
+
+def aggregate_results(summaries: list[dict]) -> pd.DataFrame:
+    rows: list[dict] = []
+    for s in summaries:
+        row = {
+            "dataset": s.get("dataset", ""),
+            "framework": s.get("framework", "clam"),
+            "strategy": s["strategy"],
+            "task": s["task"],
+            "encoder": s["encoder"],
+            "model_type": s["model_type"],
+            "survival_loss": s.get("survival_loss"),
+            "embed_dim": s["embed_dim"],
+            "n_folds": s["n_folds"],
+            "seed": s["seed"],
+        }
+        for split_name in ("test", "val"):
+            for metric_name, metric_data in s[split_name].items():
+                for stat in ("mean", "std", "ci_low", "ci_high"):
+                    row[f"{split_name}_{metric_name}_{stat}"] = metric_data[stat]
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def collect_summaries(roots: list[str] | list[tuple[str, str]]) -> list[dict]:
@@ -53,6 +75,11 @@ def collect_summaries(roots: list[str] | list[tuple[str, str]]) -> list[dict]:
     classification experiments sit 6 levels below ``results/``, survival
     experiments sit 7. ``glob(..., recursive=True)`` matches both without
     caring which.
+
+    Two summaries with the same ``experiment_id`` under one root raise
+    ``ValueError``: one of them is a stale copy (a backup directory or a
+    pre-seed layout left inside ``results/``), and counting both would put the
+    experiment into every table twice.
 
     Unreadable or absent files are skipped rather than raising: a half-written
     ``summary.json`` (mid-write on a live results tree), a corrupt one, or a
@@ -80,6 +107,7 @@ def collect_summaries(roots: list[str] | list[tuple[str, str]]) -> list[dict]:
             continue
         fallback = label or os.path.basename(os.path.normpath(root))
         pattern = os.path.join(results_root, "**", "summary.json")
+        seen: dict[str, str] = {}
         for path in sorted(glob.glob(pattern, recursive=True)):
             try:
                 with open(path) as f:
@@ -88,6 +116,14 @@ def collect_summaries(roots: list[str] | list[tuple[str, str]]) -> list[dict]:
                 continue
             if not isinstance(summary, dict):
                 continue
+            eid = summary.get("experiment_id")
+            if eid is not None and eid in seen:
+                raise ValueError(
+                    f"experiment {eid!r} has two summaries under {results_root}: "
+                    f"{seen[eid]} and {path}. Move the stale copy out of results/."
+                )
+            if eid is not None:
+                seen[eid] = path
             if not summary.get("dataset"):
                 summary = {**summary, "dataset": fallback}
             summaries.append(summary)
@@ -112,7 +148,7 @@ def _task_type(summary: dict) -> str:
 def summaries_to_frame(summaries: list[dict]) -> pd.DataFrame:
     """One row per experiment.
 
-    Reuses :func:`autobench.pipeline.orchestrator.aggregate_results` for the
+    Reuses :func:`aggregate_results` for the
     core columns (dataset/framework/strategy/task/encoder/model_type/
     survival_loss/embed_dim/n_folds/seed plus flattened
     ``test_*``/``val_*`` mean/std/ci_low/ci_high) and adds two columns on top

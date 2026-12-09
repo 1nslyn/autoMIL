@@ -68,9 +68,9 @@ from autobench.campaign import (
     TRAINING_TREE_PATHS,
     classify_attempt_outcome,
     content_sha256,
-    expected_promotion_sources,
     file_sha256,
     load_manifest,
+    unique_complete_sources,
     validate_agent_protocol,
 )
 from autobench.campaign_gpu import CampaignGpuError, require_declared_gpu
@@ -84,10 +84,13 @@ CAMPAIGN_CERTIFICATION_FILE = "campaign_certification.json"
 AGENT_SESSION_FILE = "agent_session.json"
 # The manifest stays the frozen 130-cell superset (exporter ports and
 # manifest_sha256 bindings are row-indexed and cannot move); the active
-# roster is the census authority every campaign-wide count answers to. The
-# name stays CAMPAIGN_CELL_COUNT — its many consumers below follow the
-# roster automatically.
+# roster is the publication grid. Every freeze and certification count
+# answers to the census of the set it runs on (_set_census): the whole grid
+# for the publication set, or a rehearsal set's own roster.
 CAMPAIGN_CELL_COUNT = ACTIVE_CELL_COUNT
+#: The grid's set directory; a rehearsal set beside it carries <set>.roster.json.
+PUBLICATION_SET = "runtime"
+SET_ROSTER_FIELDS = frozenset({"purpose", "note", "cohorts", "cells", "cell_ids"})
 SELECTION_FREEZE_SCHEMA_VERSION = 4
 #: The legal held-out fold shapes, derived from the one schema authority.
 #: Context-free validators check membership here; the FAMILY-exact lock is
@@ -503,6 +506,46 @@ def _validation_folds(
 
 def _mean(folds: list[Mapping[str, Any]]) -> float:
     return math.fsum(float(fold["primary_value"]) for fold in folds) / len(folds)
+
+
+def _prediction_hashes(
+    result: Mapping[str, Any], folds: list[Mapping[str, Any]],
+) -> list[str | None]:
+    """Each normalized fold's ``val_predictions_sha256``, or None where absent.
+
+    They live beside, never inside, the normalized fold entries: winner
+    verification re-derives those entries from the archive and compares them
+    by content hash, so their shape must stay stable.
+    """
+    by_fold = {
+        raw["fold_index"]: raw.get("val_predictions_sha256")
+        for raw in result["validation_folds"]
+    }
+    return [
+        by_fold.get(fold["fold_index"])
+        if _is_sha256(by_fold.get(fold["fold_index"])) else None
+        for fold in folds
+    ]
+
+
+def _outcome_sha256(
+    folds: list[Mapping[str, Any]], hashes: list[str | None],
+) -> str:
+    """What a run measured, the identity ``unique_complete_sources`` dedups on.
+
+    Runs are bit-deterministic under the locked seed, so a run whose every
+    fold carries a prediction hash is identified by those hashes. Quantized
+    primary values can tie for genuinely different configs, so they identify
+    only a run with a hashless fold (an artifact from before the hashes), and
+    the tag keeps the two kinds from ever matching each other.
+    """
+    if all(value is not None for value in hashes):
+        return content_sha256({"val_predictions_sha256": list(hashes)})
+    return content_sha256({
+        "primary_values": [
+            [fold["fold_index"], fold["primary_value"]] for fold in folds
+        ],
+    })
 
 
 def _sealed_fold_hashes(
@@ -1567,6 +1610,7 @@ def _freeze_discovery_unlocked(cell_root: Path) -> dict[str, Any]:
     archive_root = adir / "orchestrator" / "archive"
     attempt_audit: list[dict[str, Any]] = []
     eligible: list[dict[str, Any]] = []
+    outcomes: dict[str, str] = {}
     launched = 0
     for archive in sorted(archive_root.iterdir() if archive_root.exists() else []):
         if not archive.is_dir() or not (archive / "spec.json").is_file():
@@ -1656,29 +1700,15 @@ def _freeze_discovery_unlocked(cell_root: Path) -> dict[str, Any]:
                     expected_metrics=expected_metrics,
                 )
                 candidate_sha, identity = _candidate_identity(spec, verdict)
-                # Per-fold prediction hashes are the byte discriminator the
-                # outcome dedup below keys on. They live beside — never
-                # inside — the normalized fold entries: winner verification
-                # re-derives those entries from the archive and compares
-                # them by content hash, so their shape must stay stable.
-                raw_hash_by_fold = {
-                    raw_fold["fold_index"]: (
-                        raw_fold.get("val_predictions_sha256")
-                        if _is_sha256(raw_fold.get("val_predictions_sha256"))
-                        else None
-                    )
-                    for raw_fold in result["validation_folds"]
-                }
+                hashes = _prediction_hashes(result, folds)
+                outcomes[archive.name] = _outcome_sha256(folds, hashes)
                 candidate = {
                     "candidate_id": archive.name,
                     "candidate_sha256": candidate_sha,
                     "source_spec_sha256": file_sha256(archive / "spec.json"),
                     "identity": identity,
                     "validation_folds": folds,
-                    "val_predictions_sha256": [
-                        raw_hash_by_fold.get(fold["fold_index"])
-                        for fold in folds
-                    ],
+                    "val_predictions_sha256": hashes,
                     "discovery_mean": _mean(folds),
                     "sealed_fold_sha256": _sealed_fold_hashes(
                         archive, STAGE_FOLDS["discovery"],
@@ -1719,52 +1749,23 @@ def _freeze_discovery_unlocked(cell_root: Path) -> dict[str, Any]:
             f"{launched} launched discovery specs were archived"
         )
 
-    eligible.sort(key=lambda item: (-item["discovery_mean"], item["candidate_id"]))
-    unique_eligible: list[dict[str, Any]] = []
-    seen_identities: set[str] = set()
-    seen_hash_vectors: set[tuple[str, ...]] = set()
-    seen_outcomes: set[tuple] = set()
-    for candidate in eligible:
-        identity = candidate["candidate_sha256"]
-        if identity in seen_identities:
-            continue
-        # Outcome identity: runs are bit-deterministic under the locked seed,
-        # so two candidates that produced the SAME validation predictions are
-        # the same measurement wearing different configs (uni_v2 canary: a
-        # weight-decay value inside the logit-scaling invariant regime
-        # reproduced its parent to 16 digits and occupied a second promotion
-        # slot). Promotion re-runs byte-copies on folds 3/4; re-measuring an
-        # identical run twice buys zero information, so the slot goes to the
-        # next distinct config. The discriminator is the per-fold
-        # val_predictions_sha256 vector when both candidates carry a complete
-        # one — quantized primary values can tie for genuinely different configs,
-        # and dropping those would silently lose a distinct candidate. Only
-        # hashless artifacts (pre-hash cells, e.g. the live canaries) fall
-        # back to the legacy primary_value-tuple rule, and a hash-bearing
-        # candidate never dedups against a hashless one.
-        hashes = candidate["val_predictions_sha256"]
-        if hashes and all(isinstance(value, str) for value in hashes):
-            vector = tuple(hashes)
-            if vector in seen_hash_vectors:
-                continue
-            seen_hash_vectors.add(vector)
-        else:
-            outcome = tuple(
-                (fold["fold_index"], fold["primary_value"])
-                for fold in candidate["validation_folds"]
-            )
-            if outcome in seen_outcomes:
-                continue
-            seen_outcomes.add(outcome)
-        seen_identities.add(identity)
-        unique_eligible.append(candidate)
-    promoted = unique_eligible[:PROMOTION_CANDIDATES]
+    # The census rows plus each run's outcome identity: the selection freeze
+    # re-derives the same roster from the census and the same archive.
+    by_node = {candidate["candidate_id"]: candidate for candidate in eligible}
+    unique_sources = unique_complete_sources([
+        {**row, "outcome_sha256": outcomes.get(row["node_id"])}
+        for row in attempt_audit
+    ])
+    promoted = [
+        by_node[source["source_node_id"]]
+        for source in unique_sources[:PROMOTION_CANDIDATES]
+    ]
     frozen_at = _utc_now()
     state["phase"] = "promotion-ready" if promoted else "selection-ready"
     state["discovery"].update({
         "attempts_charged": DISCOVERY_ATTEMPTS,
         "complete_candidates": len(eligible),
-        "unique_complete_candidates": len(unique_eligible),
+        "unique_complete_candidates": len(unique_sources),
         "frozen": True,
         "frozen_at": frozen_at,
         "attempt_audit": sorted(attempt_audit, key=_attempt_order),
@@ -1776,7 +1777,7 @@ def _freeze_discovery_unlocked(cell_root: Path) -> dict[str, Any]:
         "event": "discovery-frozen",
         "attempts_charged": DISCOVERY_ATTEMPTS,
         "complete_candidates": len(eligible),
-        "unique_complete_candidates": len(unique_eligible),
+        "unique_complete_candidates": len(unique_sources),
         "promoted_candidates": len(promoted),
         "at": frozen_at,
     })
@@ -3638,7 +3639,37 @@ def _is_sha256(value: object) -> bool:
     )
 
 
-def _process_evidence(state: Mapping[str, Any]) -> dict[str, Any]:
+def _archived_outcomes(
+    cell_root: Path, state: Mapping[str, Any], attempts: list[Mapping[str, Any]],
+) -> dict[str, str]:
+    """Each eligible discovery attempt's outcome identity, re-read from the
+    validation evidence the discovery freeze read, keyed by node id."""
+    expected_metrics = VALIDATION_SCHEMA_BY_FAMILY[
+        _cell_task_family(cell_root, state)
+    ]
+    archive_root = cell_root / "automil" / "orchestrator" / "archive"
+    outcomes: dict[str, str] = {}
+    for row in attempts:
+        if not row["eligible"]:
+            continue
+        try:
+            result = json.loads(
+                (archive_root / row["node_id"] / "result.json").read_text()
+            )
+            folds = _validation_folds(
+                result, STAGE_FOLDS["discovery"], expected_metrics=expected_metrics,
+            )
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            raise CampaignStageError(
+                f"archived discovery result {row['node_id']} is unreadable"
+            ) from exc
+        outcomes[row["node_id"]] = _outcome_sha256(
+            folds, _prediction_hashes(result, folds),
+        )
+    return outcomes
+
+
+def _process_evidence(cell_root: Path, state: Mapping[str, Any]) -> dict[str, Any]:
     """Return the complete validation-only search record frozen before test."""
     discovery = state.get("discovery")
     baseline = state.get("baseline")
@@ -3720,7 +3751,11 @@ def _process_evidence(state: Mapping[str, Any]) -> dict[str, Any]:
         ordered.append(json.loads(json.dumps(row)))
     if len({row["attempt_seq"] for row in ordered}) != len(ordered):
         raise CampaignStageError("discovery process attempt_seq is not unique")
-    ordered.sort(key=_attempt_order)
+    outcomes = _archived_outcomes(cell_root, state, ordered)
+    ordered = sorted(
+        ({**row, "outcome_sha256": outcomes.get(row["node_id"])} for row in ordered),
+        key=_attempt_order,
+    )
     discovery_baseline_folds = [
         fold for fold in baseline.get("validation_folds", [])
         if fold.get("fold_index") in STAGE_FOLDS["discovery"]
@@ -3761,10 +3796,9 @@ def _process_evidence(state: Mapping[str, Any]) -> dict[str, Any]:
         for outcome in ATTEMPT_OUTCOME_CLASSES
     }
     complete_candidates = sum(row["eligible"] for row in ordered)
-    unique_complete_candidates = len({
-        row["candidate_sha256"] for row in ordered if row["eligible"]
-    })
-    expected_sources = expected_promotion_sources(ordered)
+    unique_sources = unique_complete_sources(ordered)
+    unique_complete_candidates = len(unique_sources)
+    expected_sources = unique_sources[:PROMOTION_CANDIDATES]
     expected_promoted = len(expected_sources)
     promoted = discovery.get("promoted_candidates")
     actual_sources = [
@@ -3850,7 +3884,7 @@ def _process_evidence(state: Mapping[str, Any]) -> dict[str, Any]:
         for outcome in ATTEMPT_OUTCOME_CLASSES
     }
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "baseline": {
             "folds": list(CERTIFICATION_FOLDS),
             "result_status": baseline.get("result_status"),
@@ -3980,7 +4014,7 @@ def validate_process_evidence_artifact(
         not isinstance(raw, dict)
         or expected_sha256 != content_sha256(raw)
         or set(raw) != {"schema_version", "baseline", "discovery", "promotion"}
-        or raw.get("schema_version") != 1
+        or raw.get("schema_version") != 2
     ):
         raise CampaignStageError(f"{cell_id}: process evidence schema/hash mismatch")
 
@@ -4022,7 +4056,7 @@ def validate_process_evidence_artifact(
         "agent_session_id", "agent_session_binding_sha256", "candidate_class",
         "policy_hash", "result_status", "termination_reason", "budget_killed",
         "outcome_class", "elapsed_seconds", "peak_vram_mb", "eligible",
-        "reason", "candidate_sha256", "validation_mean",
+        "reason", "candidate_sha256", "validation_mean", "outcome_sha256",
     }
     classes = ("config-only", "train-only-source", "inadmissible")
     for row in attempts:
@@ -4088,10 +4122,15 @@ def validate_process_evidence_artifact(
             or row["reason"] != "complete"
             or not _is_sha256(row.get("policy_hash"))
             or not _is_sha256(row.get("candidate_sha256"))
+            or not _is_sha256(row.get("outcome_sha256"))
             or value is None
         ):
             raise CampaignStageError(
                 f"{cell_id}: eligible discovery attempt is incomplete"
+            )
+        if not row["eligible"] and row.get("outcome_sha256") is not None:
+            raise CampaignStageError(
+                f"{cell_id}: ineligible discovery attempt carries an outcome"
             )
     if len({row["attempt_seq"] for row in attempts}) != len(attempts):
         raise CampaignStageError(f"{cell_id}: discovery attempt_seq is not unique")
@@ -4121,10 +4160,9 @@ def validate_process_evidence_artifact(
         for outcome in ATTEMPT_OUTCOME_CLASSES
     }
     complete_candidates = sum(row["eligible"] for row in attempts)
-    unique_complete_candidates = len({
-        row["candidate_sha256"] for row in attempts if row["eligible"]
-    })
-    expected_sources = expected_promotion_sources(attempts)
+    unique_sources = unique_complete_sources(attempts)
+    unique_complete_candidates = len(unique_sources)
+    expected_sources = unique_sources[:PROMOTION_CANDIDATES]
     if (
         discovery.get("candidate_class_counts") != class_counts
         or discovery.get("result_status_counts") != result_counts
@@ -4318,11 +4356,68 @@ def _roster_cells(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Manifest cells restricted to the active roster's cohorts.
 
     The manifest stays the frozen 130-cell superset; the roster in
-    ``ACTIVE_ROSTER`` is the census authority for every campaign-wide count
-    and set-equality this module enforces, so every direct read of a raw
-    manifest's ``cells`` list must be filtered through this before use.
+    ``ACTIVE_ROSTER`` is the publication grid, the pool every set's census
+    (``_set_census``) is drawn from.
     """
     return [cell for cell in cells if cell.get("dataset") in ACTIVE_ROSTER["cohorts"]]
+
+
+def _set_census(
+    runtime_root: Path, cells: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The manifest rows the campaign set at ``runtime_root`` must hold.
+
+    The rule ``disc_paths`` in discovery_lib.sh applies: a set with
+    ``<set>.roster.json`` beside it is a rehearsal and holds exactly the
+    active-roster cells that file names, fewer than the whole grid; any
+    other set is the publication grid. Every freeze and certification binds
+    to this census, so a rehearsal artifact never stands in for the grid's.
+    """
+    grid = _roster_cells(cells)
+    if len(grid) != CAMPAIGN_CELL_COUNT:
+        raise CampaignStageError(
+            f"the publication grid requires exactly {CAMPAIGN_CELL_COUNT} manifest cells"
+        )
+    root = runtime_root.resolve()
+    roster_path = root.parent / f"{root.name}.roster.json"
+    if not os.path.lexists(roster_path):
+        return grid
+    label = f"rehearsal roster {roster_path.name}"
+    if root.name == PUBLICATION_SET:
+        raise CampaignStageError(f"{label}: the publication set takes no roster")
+    try:
+        roster = json.loads(roster_path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CampaignStageError(f"{label} is unreadable") from exc
+    if not isinstance(roster, dict) or set(roster) != SET_ROSTER_FIELDS:
+        raise CampaignStageError(f"{label} must hold exactly {sorted(SET_ROSTER_FIELDS)}")
+    if roster["purpose"] != "rehearsal":
+        raise CampaignStageError(f"{label} purpose must be 'rehearsal'")
+    rows = {cell["cell_id"]: cell for cell in grid}
+    cell_ids = roster["cell_ids"]
+    if (
+        not isinstance(cell_ids, list) or not cell_ids
+        or any(not isinstance(cell_id, str) or cell_id not in rows for cell_id in cell_ids)
+        or len(set(cell_ids)) != len(cell_ids)
+    ):
+        raise CampaignStageError(f"{label} cell_ids must be distinct grid cells")
+    if len(cell_ids) >= CAMPAIGN_CELL_COUNT:
+        raise CampaignStageError(
+            f"{label} must name fewer cells than the {CAMPAIGN_CELL_COUNT}-cell grid"
+        )
+    count = roster["cells"]
+    if isinstance(count, bool) or not isinstance(count, int) or count != len(cell_ids):
+        raise CampaignStageError(f"{label} cells must count its cell_ids")
+    cohorts = roster["cohorts"]
+    if (
+        not isinstance(cohorts, list)
+        or any(not isinstance(cohort, str) for cohort in cohorts)
+        or len(set(cohorts)) != len(cohorts)
+        or set(cohorts) != {rows[cell_id]["dataset"] for cell_id in cell_ids}
+    ):
+        raise CampaignStageError(f"{label} cohorts must be its cells' datasets")
+    named = set(cell_ids)
+    return [cell for cell in grid if cell["cell_id"] in named]
 
 
 def _roster_payload(cells: object) -> dict[str, str]:
@@ -4372,10 +4467,7 @@ def _locked_manifest_roster(
     cells = manifest.get("cells")
     if manifest.get("campaign_id") != CAMPAIGN_ID or not isinstance(cells, list):
         raise CampaignStageError("locked campaign manifest roster is incomplete")
-    roster_cells = _roster_cells(cells)
-    if len(roster_cells) != CAMPAIGN_CELL_COUNT:
-        raise CampaignStageError("locked campaign manifest roster is incomplete")
-    return _roster_payload(roster_cells)
+    return _roster_payload(_set_census(cell_root.parent, cells))
 
 
 def validate_selection_freeze_artifact(artifact: object) -> dict[str, Any]:
@@ -4511,16 +4603,19 @@ def validate_selection_freeze_artifact(artifact: object) -> dict[str, Any]:
         ))
         or frozen_at is None
         or frozen_at.tzinfo is None
-        or artifact.get("cell_count") != CAMPAIGN_CELL_COUNT
+        # The set's size; each caller binds the cells to its set's census.
+        or isinstance(artifact.get("cell_count"), bool)
+        or not isinstance(artifact.get("cell_count"), int)
+        or not 1 <= artifact["cell_count"] <= CAMPAIGN_CELL_COUNT
         or not isinstance(cells, list)
-        or len(cells) != CAMPAIGN_CELL_COUNT
+        or len(cells) != artifact["cell_count"]
         or any(not valid_entry(row) for row in cells)
         or len({row.get("cell_id") for row in cells if isinstance(row, dict)})
-        != CAMPAIGN_CELL_COUNT
+        != artifact["cell_count"]
         or len({
             row.get("agent_session_id") for row in cells
             if isinstance(row, dict)
-        }) != CAMPAIGN_CELL_COUNT
+        }) != artifact["cell_count"]
         or artifact.get("roster_sha256") != content_sha256(roster)
         or not isinstance(recorded, str)
         or recorded != content_sha256(payload)
@@ -4535,8 +4630,8 @@ def _validated_selection_freeze(runtime_root: Path) -> dict[str, Any]:
         artifact = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError) as exc:
         raise CampaignStageError(
-            "held-out certification requires the campaign-wide "
-            f"{CAMPAIGN_CELL_COUNT}-cell selection freeze"
+            "held-out certification requires the set's selection freeze "
+            f"({runtime_root.name}/{SELECTION_FREEZE_FILE})"
         ) from exc
     return validate_selection_freeze_artifact(artifact)
 
@@ -4959,7 +5054,7 @@ def validate_certified_runtime_binding(
     session = _agent_session_for_freeze(
         cell_root, state, str(selection_freeze.get("agent_protocol_sha256")),
     )
-    process = _process_evidence(state)
+    process = _process_evidence(cell_root, state)
     winner_hashes = {
         filename: record["sha256"]
         for filename, record in _validate_source_fold_anchors_artifact(
@@ -5054,7 +5149,7 @@ def _verify_selection_freeze_for_cell(
     session = _agent_session_for_freeze(
         cell_root, state, agent_protocol_sha256,
     )
-    process_evidence = _process_evidence(state)
+    process_evidence = _process_evidence(cell_root, state)
     certification = state.get("certification")
     selection_state_sha256 = (
         certification.get("selection_state_sha256")
@@ -5106,20 +5201,16 @@ def _verify_selection_freeze_for_cell(
 def freeze_campaign_selections(
     runtime_root: Path, manifest_path: Path,
 ) -> dict[str, Any]:
-    """Freeze the active roster's validation winners before any held-out value is opened."""
+    """Freeze every validation winner of the set's census before any held-out value is opened."""
     runtime_root = runtime_root.resolve()
     manifest_path = manifest_path.resolve()
     manifest = load_manifest(manifest_path)
     manifest_sha256 = file_sha256(manifest_path)
     _, agent_protocol_sha256 = _locked_agent_protocol(runtime_root)
-    roster_cells = _roster_cells(manifest["cells"])
+    roster_cells = _set_census(runtime_root, manifest["cells"])
     expected = {cell["cell_id"]: cell for cell in roster_cells}
     expected_roster = _roster_payload(roster_cells)
     roster_sha256 = content_sha256(expected_roster)
-    if len(expected) != CAMPAIGN_CELL_COUNT:
-        raise CampaignStageError(
-            f"selection freeze requires exactly {CAMPAIGN_CELL_COUNT} manifest cells"
-        )
     with _campaign_lock(runtime_root):
         path = runtime_root / SELECTION_FREEZE_FILE
         if path.exists():
@@ -5140,7 +5231,7 @@ def freeze_campaign_selections(
                 session = _agent_session_for_freeze(
                     runtime_root / cell_id, state, agent_protocol_sha256,
                 )
-                process_evidence = _process_evidence(state)
+                process_evidence = _process_evidence(runtime_root / cell_id, state)
                 winner_source_folds = _source_fold_anchors(
                     runtime_root,
                     _winner_sealed_sources(runtime_root / cell_id, state, winner),
@@ -5191,7 +5282,7 @@ def freeze_campaign_selections(
             session_ids = [entries[cell_id].get("agent_session_id") for cell_id in expected]
             if (
                 any(not isinstance(session_id, str) or not session_id for session_id in session_ids)
-                or len(set(session_ids)) != CAMPAIGN_CELL_COUNT
+                or len(set(session_ids)) != len(expected)
             ):
                 raise CampaignStageError("campaign cells do not use distinct agent sessions")
             return artifact
@@ -5227,7 +5318,7 @@ def freeze_campaign_selections(
             session = _agent_session_for_freeze(
                 runtime_root / cell_id, state, agent_protocol_sha256,
             )
-            process_evidence = _process_evidence(state)
+            process_evidence = _process_evidence(runtime_root / cell_id, state)
             if not _process_matches_session(process_evidence, session):
                 raise CampaignStageError(
                     f"{cell_id}: process evidence belongs to another agent session"
@@ -5262,7 +5353,7 @@ def freeze_campaign_selections(
                 "process_evidence": process_evidence,
             })
         session_ids = [entry["agent_session_id"] for entry in entries]
-        if len(set(session_ids)) != CAMPAIGN_CELL_COUNT:
+        if len(set(session_ids)) != len(expected):
             raise CampaignStageError("campaign cells do not use distinct agent sessions")
         artifact: dict[str, Any] = {
             "schema_version": SELECTION_FREEZE_SCHEMA_VERSION,
@@ -5320,9 +5411,9 @@ def _validated_campaign_certification_index(
         or index.get("manifest_sha256") != manifest_sha256
         or index.get("selection_freeze_sha256")
         != selection_freeze.get("freeze_sha256")
-        or index.get("cell_count") != CAMPAIGN_CELL_COUNT
+        or index.get("cell_count") != len(expected_ids)
         or not isinstance(cells, list)
-        or len(cells) != CAMPAIGN_CELL_COUNT
+        or len(cells) != len(expected_ids)
         or certified_at is None
         or certified_at.tzinfo is None
         or recorded != content_sha256(payload)
@@ -5382,16 +5473,12 @@ def _validated_campaign_certification_index(
 def certify_campaign(
     runtime_root: Path, manifest_path: Path,
 ) -> dict[str, Any]:
-    """Certify every frozen cell and publish one complete, hashed bundle index."""
+    """Certify every frozen cell of the set and publish one complete, hashed bundle index."""
     runtime_root = runtime_root.resolve()
     manifest_path = manifest_path.resolve()
     manifest = load_manifest(manifest_path)
-    roster_cells = _roster_cells(manifest["cells"])
+    roster_cells = _set_census(runtime_root, manifest["cells"])
     expected_ids = sorted(cell["cell_id"] for cell in roster_cells)
-    if len(expected_ids) != CAMPAIGN_CELL_COUNT:
-        raise CampaignStageError(
-            f"campaign certification requires {CAMPAIGN_CELL_COUNT} cells"
-        )
     with _campaign_lock(runtime_root):
         manifest_sha256 = file_sha256(manifest_path)
         freeze = _validated_selection_freeze(runtime_root)
