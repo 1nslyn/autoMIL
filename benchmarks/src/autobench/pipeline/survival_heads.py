@@ -1,15 +1,9 @@
 """One definition of a survival head: output width, objective, risk orientation.
 
-``abmil/``, ``clam/``, ``dtfd/`` and ``titan/survival_train.py`` each carried a
-byte-identical ``_nllsurv_risk``/``_risk_from_logits`` pair plus their own
-``survival_loss == "nllsurv"`` branch. A third loss would have meant a third
-branch in four places, so the three facts that actually define a head — how
-wide it is, what it optimises, and how its output becomes a risk score — live
-here once.
-
-Adding a loss is one entry in :data:`SURVIVAL_HEADS` plus, if it is discrete,
-its name in :data:`~autobench.pipeline.config.DISCRETE_SURVIVAL_LOSSES`; the
-arms never name a loss again.
+The four adapter arms each carried their own copy of the nllsurv loss and risk
+branch; those facts live here once instead. Adding a loss is one entry in
+:data:`SURVIVAL_HEADS` plus, if it is discrete, its name in
+:data:`~autobench.pipeline.config.DISCRETE_SURVIVAL_LOSSES`.
 """
 
 from __future__ import annotations
@@ -27,11 +21,7 @@ from autobench.pipeline.config import DISCRETE_SURVIVAL_LOSSES, LOSS_HPARAMS
 
 
 def _nnmil_loss(name: str, **kwargs) -> nn.Module:
-    """Build one of the vendored nnMIL survival losses.
-
-    Imported lazily, and only for the head actually being built, so nothing
-    on this module's import path needs nnMIL to be importable.
-    """
+    """Build a vendored nnMIL survival loss; nnMIL is imported only here."""
     if str(LIB_ROOT) not in sys.path:
         sys.path.insert(0, str(LIB_ROOT))
     if name == "nllsurv":
@@ -46,27 +36,15 @@ def _nnmil_loss(name: str, **kwargs) -> nn.Module:
 class DeepHitLoss(nn.Module):
     """DeepHit (Lee et al., AAAI 2018), single risk.
 
-    The head emits one logit per time bin and a zero logit is appended, so the
-    softmax also carries the "no event inside the horizon" mass — the same
-    padding the reference implementation uses to keep the PMF proper. The
-    objective is ``alpha * L1 + (1 - alpha) * L2``:
+    The head emits one logit per time bin; a zero logit is appended so the
+    softmax also carries the "no event inside the horizon" mass, as in the
+    reference implementation. The objective is ``alpha * L1 + (1 - alpha) * L2``:
+    ``L1`` is the discrete likelihood of the event-time PMF, ``L2`` the pairwise
+    ranking surrogate.
 
-    * ``L1`` is the discrete likelihood — ``log p(bin)`` for an observed event,
-      ``log S`` at the censoring bin otherwise. This is DeepHit modelling the
-      event-time PMF directly, where ``nllsurv`` models the per-bin hazard.
-    * ``L2`` is the pairwise ranking surrogate. It is what separates DeepHit
-      from a likelihood-only head: concordance enters the objective instead of
-      being only reported, so a run cannot improve its loss while leaving the
-      c-index flat as easily.
-
-    ``alpha`` and ``sigma`` are tunable per cell as ``deephit_alpha`` /
-    ``deephit_sigma`` (``config.LOSS_HPARAMS``). They are named per loss
-    rather than shared because they change what the objective *means*:
-    ``nllsurv_alpha`` is a different mixture on a different head.
-
-    Signature matches :class:`NLLSurvLoss` so the trainers stay loss-agnostic:
-    ``h`` are the bin logits ``(B, n_bins)``, ``y`` the event/censoring bin
-    index, ``c`` the censoring indicator (1 = censored).
+    Signature matches ``NLLSurvLoss``: ``h`` are the bin logits ``(B, n_bins)``,
+    ``y`` the event/censoring bin index, ``c`` the censoring indicator
+    (1 = censored).
     """
 
     def __init__(self, alpha: float = 0.2, sigma: float = 0.1, eps: float = 1e-7):
@@ -94,9 +72,8 @@ class DeepHitLoss(nn.Module):
         surv_at_y = (1.0 - cif.gather(1, y)).clamp(min=self.eps)
         l1 = -((1.0 - c) * log_p_event + c * surv_at_y.log()).mean()
 
-        # L2: for every ordered pair whose earlier member had an observed
-        # event, penalise the earlier member not being ranked above the later
-        # one AT the earlier member's own time.
+        # L2: penalise each pair (i had an event, y_i < y_j) where i is not
+        # ranked above j at time y_i.
         f_self = cif.gather(1, y)                          # F_i(y_i)  (B, 1)
         f_other = cif[:, y.view(-1)].t()                   # F_j(y_i)  (B, B)
         comparable = (y < y.t()).to(h.dtype) * (1.0 - c)   # y_i < y_j and i had an event
@@ -128,13 +105,8 @@ def _hazard_risk(logits: torch.Tensor) -> torch.Tensor:
 
 
 def _pmf_risk(logits: torch.Tensor) -> torch.Tensor:
-    """Scalar risk from DeepHit PMF logits.
-
-    The same functional as :func:`_hazard_risk` — negative area under the
-    predicted survival curve — so risk scores stay comparable across the two
-    discrete heads even though the probability models differ. The padded
-    horizon column is dropped: it carries no bin of its own.
-    """
+    """Scalar risk from DeepHit PMF logits, the same functional as
+    :func:`_hazard_risk` (padded horizon column dropped)."""
     survival = 1.0 - _cumulative_incidence(logits)[:, : logits.shape[1]]
     return -survival.sum(dim=1)
 
@@ -143,29 +115,21 @@ def _pmf_risk(logits: torch.Tensor) -> torch.Tensor:
 class SurvivalHead:
     """The objective and risk orientation behind one survival loss name.
 
-    Whether the head is discrete is not stored here — that is taxonomy, and
-    :data:`~autobench.pipeline.config.DISCRETE_SURVIVAL_LOSSES` owns it so the
-    torch-free config layer can decide which arm may run which loss without
-    importing this module.
+    Discreteness lives in ``config.DISCRETE_SURVIVAL_LOSSES`` so the torch-free
+    config layer can read it.
 
     Attributes:
-        make_loss: builds the objective (one instance per fold). Accepts this
-            head's own hyperparameters as keyword arguments (see
-            :data:`LOSS_HPARAMS`). No head has to tolerate another head's
-            kwargs: ``build_loss`` only ever receives
-            ``loss_kwargs_for(loss_type, ...)``, which is scoped to
-            ``loss_type`` by construction.
-        risk: maps a batch of logits to a scalar risk score, higher = earlier
-            event, which is the orientation ``survival_c_index`` expects.
+        make_loss: builds the objective (one per fold) from this head's own
+            hyperparameters (``config.LOSS_HPARAMS``).
+        risk: maps logits to a scalar risk score, higher = earlier event.
     """
 
     make_loss: Callable[..., nn.Module]
     risk: Callable[[torch.Tensor], torch.Tensor]
 
 
-#: Every survival loss the trainers can run. The grid decides which of these a
-#: given arm is *allowed* to run (``pipeline/config.py``); this table decides
-#: what running one means.
+#: Every survival loss the trainers can run. Which arm may run which is decided
+#: in ``pipeline/config.py``.
 SURVIVAL_HEADS: dict[str, SurvivalHead] = {
     # The logit already IS the risk score.
     "cox": SurvivalHead(
@@ -196,12 +160,8 @@ SURVIVAL_HEADS: dict[str, SurvivalHead] = {
 def loss_kwargs_for(loss_type: str, head: Mapping[str, Any]) -> dict[str, Any]:
     """``loss_type``'s ``make_loss`` kwargs, taken from this cell's head knobs.
 
-    ``head`` is the whole head slice (``hparams.split_head_overrides``), so it
-    may carry a knob belonging to a DIFFERENT loss. That is refused here rather
-    than dropped: ``deephit_sigma`` on a cell training ``nllsurv`` is a request
-    that cannot be honoured, and silently ignoring it would spend an attempt
-    on a run identical to its parent — the H-3 failure mode this whole override
-    system exists to convert into a loud error.
+    A knob owned by a different loss raises instead of being dropped, which
+    would spend an attempt on a run identical to its parent (H-3).
     """
     kwargs: dict[str, Any] = {}
     for name, (owner, kwarg, _default) in LOSS_HPARAMS.items():
@@ -219,12 +179,10 @@ def loss_kwargs_for(loss_type: str, head: Mapping[str, Any]) -> dict[str, Any]:
 def resolve_head(
     loss_type: str, head: Mapping[str, Any], default_bins: int,
 ) -> tuple[int, dict[str, Any]]:
-    """This experiment's effective ``(nll_bins, loss_kwargs)``.
+    """This experiment's effective ``(nll_bins, loss_kwargs)`` after overrides.
 
-    One call per arm: the width the backbone must be built with, and the
-    objective's own hyperparameters, both after any override. ``default_bins``
-    is whatever the arm would have used before the head channel existed —
-    ``TaskConfig.nll_bins`` for the adapter arms, the plan's value for nnMIL.
+    ``default_bins`` is ``TaskConfig.nll_bins`` for the adapter arms and the
+    plan's value for nnMIL.
     """
     return head.get("nll_bins", default_bins), loss_kwargs_for(loss_type, head)
 
@@ -252,14 +210,7 @@ def head_width(loss_type: str, nll_bins: int) -> int:
 
 
 def build_loss(loss_type: str, **kwargs: Any) -> nn.Module:
-    """The objective for ``loss_type``, with this head's own hyperparameters.
-
-    ``kwargs`` should come from :func:`resolve_head` — passing a
-    raw override dict through unfiltered would forward another head's knob
-    straight to this one's constructor, which is a ``TypeError`` at best
-    (unknown kwarg) and a silent wrong-parameter collision at worst if the
-    names ever coincide.
-    """
+    """The objective for ``loss_type``; pass ``kwargs`` from :func:`resolve_head`."""
     return head_for(loss_type).make_loss(**kwargs)
 
 

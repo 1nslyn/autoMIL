@@ -15,33 +15,18 @@ from enum import Enum
 from autobench.config import DatasetConfig
 
 #: Survival losses whose head is ``nll_bins`` wide and whose target is a time
-#: bin rather than a (status, time) pair. The taxonomy lives here, in the
-#: torch-free config layer, because it is what decides which arm may run which
-#: loss; ``pipeline/survival_heads.py`` supplies the objectives and risk
-#: orientation for these same names.
+#: bin. Kept in this torch-free layer because it decides which arm may run
+#: which loss; ``survival_heads.py`` supplies the objectives.
 DISCRETE_SURVIVAL_LOSSES: frozenset[str] = frozenset({"nllsurv", "deephit"})
 
-#: Losses the adapter arms (abmil/clam/dtfd/titan) have a trainer for. mse/mae
-#: exist in the shared survival core but no adapter trains against them, so the
-#: grid must not emit an experiment that would crash at runtime.
+#: Losses the adapter arms (abmil/clam/dtfd/titan) have a trainer for; mse/mae
+#: exist only in nnMIL's survival core.
 ADAPTER_SURVIVAL_LOSSES: frozenset[str] = frozenset({"cox"}) | DISCRETE_SURVIVAL_LOSSES
 
-#: Loss-level hyperparameters an agent may tune: declared override name ->
-#: (owning loss, the ``make_loss`` kwarg it becomes, its default). Named
-#: per-loss (``nllsurv_alpha`` vs. ``deephit_alpha``) because the same word
-#: means a different mixture on each head, and the owning loss is enforced —
-#: ``survival_heads.loss_kwargs_for`` refuses a knob belonging to a loss this
-#: cell is not training rather than silently ignoring it.
-#:
-#: ``eps`` on every loss, and cox's ``strata``, are deliberately excluded:
-#: ``eps`` is a clamp for numerical stability with no modelling meaning, and
-#: ``strata`` has no caller anywhere in this pipeline that ever supplies a
-#: value — an override for it would be inert by construction, not tunable.
-#:
-#: ``cox``'s ``ties``/``reduction`` reach nnMIL through ``SurvivalTrainer``'s
-#: own ``loss_fn=`` injection seam (mirroring ``SurvivalPorpoiseTrainer``,
-#: see ``pipeline/nnmil/train.py``) — the four adapter arms already route
-#: every loss type through ``survival_heads.build_loss`` uniformly.
+#: Loss hyperparameters an agent may tune: override name -> (owning loss,
+#: ``make_loss`` kwarg, default). Named per loss because ``alpha`` means a
+#: different mixture on each head. ``eps`` (a numerical clamp) and cox's
+#: ``strata`` (never supplied by any caller) are deliberately absent.
 LOSS_HPARAMS: dict[str, tuple[str, str, float | str]] = {
     "nllsurv_alpha": ("nllsurv", "alpha", 0.0),
     "nllsurv_reduction": ("nllsurv", "reduction", "mean"),
@@ -51,19 +36,9 @@ LOSS_HPARAMS: dict[str, tuple[str, str, float | str]] = {
     "cox_reduction": ("cox", "reduction", "mean"),
 }
 
-#: The knobs that configure the survival HEAD rather than any one arm.
-#:
-#: They are arm-independent by construction: every arm builds its head through
-#: the same ``survival_heads`` table (``head_width`` for the output width,
-#: ``build_loss`` for the objective), so ``nll_bins`` and the loss
-#: hyperparameters mean exactly the same thing on all five. Routing them
-#: through each arm's own config would therefore duplicate one concept five
-#: times — and CLAM has no config dataclass to duplicate it into.
-#:
-#: ``hparams.split_head_overrides`` peels these off the opaque ``--hparams``
-#: channel BEFORE the arm-config slice, so an arm that has no such field never
-#: sees them and never has to know they exist. That split is what makes this
-#: one declaration reach every arm.
+#: Knobs that configure the shared survival head rather than any one arm.
+#: ``hparams.split_head_overrides`` peels them off ``--hparams`` before the
+#: arm-config slice, so they mean the same thing on all five arms.
 HEAD_KNOBS: frozenset[str] = frozenset(LOSS_HPARAMS) | {"nll_bins"}
 
 
@@ -84,10 +59,8 @@ class Framework(str, Enum):
 
 
 #: Frameworks whose "encoder" IS a frozen slide embedding: one pre-extracted
-#: vector per slide in ``features_<framework.value>/``, no tile-encoder or
-#: model_type axis to sweep, and only a head to train. The arm reads its
-#: features and manifest from ``encoder_key``, so adding a slide encoder here
-#: is the whole registration -- no per-encoder branch anywhere downstream.
+#: vector per slide in ``features_<framework.value>/`` and only a head to
+#: train. Adding a slide encoder here is the whole registration.
 SLIDE_EMBEDDING_FRAMEWORKS = frozenset({Framework.TITAN, Framework.PRISM2_SURVIVAL})
 
 
@@ -96,22 +69,15 @@ def arm_admits_survival_loss(
 ) -> bool:
     """Whether ``framework``/``model_type`` has a trainer for ``survival_loss``.
 
-    Asked twice — by the grid when it enumerates experiments, and by the
-    campaign when it decides which objectives a cell's agent may select among.
-    One question, one answer: a rule restated in two places is a rule that
-    drifts, and a combination admitted in one and refused in the other either
-    burns an attempt on a crash or reports an arm the roster excluded.
+    The single rule for both the grid and the campaign's head-selector menu.
     """
     if framework == Framework.NNMIL:
         return True  # nnMIL trains every loss in the shared survival core
     if survival_loss not in ADAPTER_SURVIVAL_LOSSES:
         return False  # mse/mae have no adapter-side trainer
     if framework == Framework.DTFD:
-        # Two-tier pseudo-bag distillation repeats the slide's target across
-        # pseudo-bags: a discrete (bin_idx, censor) pair survives that the way
-        # a classification label does, but cox's partial likelihood needs a
-        # cross-patient risk set that does not exist inside one slide's own
-        # pseudo-bags. dtfd/runner.py refuses it at runtime for the same reason.
+        # Pseudo-bags repeat the slide's target, which a discrete bin survives
+        # but cox's cross-patient risk set does not.
         return survival_loss in DISCRETE_SURVIVAL_LOSSES
     if framework == Framework.CLAM and survival_loss == "cox":
         return model_type == "clam_sb"  # cox needs the single risk output
@@ -387,11 +353,10 @@ class BenchmarkConfig:
     nnmil_model_types: list[str] = field(default_factory=list)
     dtfd_model_types: list[str] = field(default_factory=list)
     abmil_model_types: list[str] = field(default_factory=list)
-    # Placeholder embed_dim for every SLIDE_EMBEDDING_FRAMEWORKS pseudo-encoder.
+    # Placeholder embed_dim for the SLIDE_EMBEDDING_FRAMEWORKS pseudo-encoders.
     # Per design spec §7 this is only a grid-generation default -- the real
     # dimension is read from the extracted slide-feature file at prepare time
-    # (TITAN 768-d, PRISM2-survival 2560-d) and ``_prepare_slide_embedding_plans``
-    # validates it, so the value here is never hard-coded downstream.
+    # (TITAN 768-d, PRISM2-survival 2560-d).
     slide_embed_dim: int = 768
     # H-5c: the seed axis. EMPTY means "one run at train.seed" — exactly the
     # single-seed grid, so a config that says nothing is unchanged. A non-empty
@@ -609,9 +574,7 @@ def generate_all_experiments(
                             else registries.encoder_dims[encoder_key]
                         )
                         for survival_loss in loss_values:
-                            # CLAM survival: attention models only. Which
-                            # objective each of them can train is
-                            # arm_admits_survival_loss's business, below.
+                            # CLAM survival: attention models only.
                             if (
                                 framework == Framework.CLAM
                                 and task_cfg.task_type == "survival"

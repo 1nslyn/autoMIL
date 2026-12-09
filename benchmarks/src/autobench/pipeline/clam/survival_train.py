@@ -146,8 +146,6 @@ def train_survival_fold(
     _seed(exp_cfg.train.seed)
     loss_type = exp_cfg.survival_loss or "cox"
     is_binned = uses_time_bins(loss_type)
-    # The head's own knobs ride the arm-independent head channel, not the
-    # CLAM transport — peel and resolve them the way every other arm does.
     head, _ = split_head_overrides(
         all_overrides(exp_cfg), arm="clam", survival_loss=loss_type,
     )

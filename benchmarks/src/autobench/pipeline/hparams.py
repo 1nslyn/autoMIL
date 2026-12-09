@@ -218,22 +218,10 @@ def split_head_overrides(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Peel the survival-head knobs off; return ``(head, rest)``.
 
-    The head knobs (``config.HEAD_KNOBS``) configure the head every arm shares,
-    not the arm — so they are removed here, before ``rest`` is handed to the
-    arm's own config. Without the split, ``apply_overrides(ABMILConfig(), ...)``
-    would reject ``deephit_alpha`` as a knob ABMIL "has no such field" for,
-    which is true of the dataclass and false of the arm.
-
-    Both failure modes stay loud:
-
-    * a head knob on a classification experiment (``survival_loss is None``)
-      raises — there is no head to configure, so honouring it is impossible and
-      dropping it would burn an attempt on a baseline-identical run;
-    * a head knob the arm has not DECLARED raises through the same
-      ``_check_declared`` gate as every other knob.
-
-    Which loss owns which knob is not checked here — that needs the head table,
-    and ``survival_heads.loss_kwargs_for`` enforces it at the point of use.
+    ``config.HEAD_KNOBS`` configure the head every arm shares, so they are
+    removed before ``rest`` reaches the arm's own config. A head knob on a
+    classification experiment, or one the arm has not declared, raises; which
+    loss owns a knob is checked later by ``survival_heads.loss_kwargs_for``.
     """
     head: dict[str, Any] = {}
     rest: dict[str, Any] = {}
@@ -317,16 +305,8 @@ def apply_overrides_to_exp_cfg(exp_cfg: Any, *, arm: str = "clam") -> None:
     resolution and ``exp_cfg.save`` so CR-5b cache identity and the archived
     provenance record the effective values.
 
-    Head knobs (``config.HEAD_KNOBS`` — ``nll_bins`` and the per-loss
-    hyperparameters) configure the survival head every arm shares, not CLAM's
-    own transport, so they are peeled off first via ``split_head_overrides``
-    exactly as every sibling arm's runner already does. Left un-peeled they
-    fall through to the unknown-knob branch below and crash CLAM survival
-    runs that request them — ``exp_cfg.model``/``exp_cfg.train`` have no such
-    field, and neither did ABMIL/DTFD/nnMIL before this split existed there.
-    The survival trainer (``clam.survival_train``) re-derives the same head
-    slice from ``exp_cfg.hparam_overrides`` on its own, so discarding it here
-    (rather than applying it) does not drop the override.
+    Head knobs (``config.HEAD_KNOBS``) are peeled off first: CLAM's transport
+    has no such fields, and ``clam.survival_train`` resolves them itself.
     """
     overrides = getattr(exp_cfg, "hparam_overrides", None)
     if not overrides:

@@ -235,14 +235,7 @@ def _assert_reaches(arm: str, knob: str, sentinel) -> None:
 
 
 def _assert_head_knob_reaches(arm: str, knob: str, sentinel) -> None:
-    """Head knobs reach the HEAD, not the arm's config.
-
-    They configure the objective and output width every arm shares, so the
-    seam that consumes them is ``split_head_overrides`` -> ``resolve_head`` ->
-    ``build_loss`` — identical on all five arms, which is the whole point of
-    the head channel. Asserting against the arm dataclass (as the arm-knob
-    path does) would be asserting the wrong contract.
-    """
+    """Head knobs reach the shared head (``resolve_head``), not the arm's config."""
     loss = _HEAD_KNOB_LOSS[knob]
     exp = _exp_with_override(arm, knob, sentinel, survival_loss=loss)
     head, rest = split_head_overrides(

@@ -417,8 +417,7 @@ def _run_single_experiment_dispatch(
             from autobench.pipeline.dtfd import run_dtfd_experiment
             return run_dtfd_experiment(exp_cfg, benchmark_dir, device=str(device))
         elif exp_cfg.framework in SLIDE_EMBEDDING_FRAMEWORKS:
-            # One frozen-slide-embedding runner serves every such arm; it reads
-            # its features and manifest from exp_cfg.encoder_key.
+            # One frozen-slide-embedding runner serves every such arm.
             from autobench.pipeline.titan import run_titan_experiment
             return run_titan_experiment(exp_cfg, benchmark_dir, device=str(device))
         elif exp_cfg.framework == Framework.ABMIL:

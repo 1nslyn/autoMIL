@@ -84,8 +84,7 @@ def run_dtfd_experiment(
     # truth for its paper-exact defaults (lr Main:29, wd Main:30); only
     # explicitly-set overrides are layered on (note: its field is `wd`, mapped by
     # FIELD_ALIASES so a canonical `weight_decay` override still lands).
-    # The survival head's knobs are not DTFDConfig fields — peel them off
-    # before the arm slice, then resolve them through the shared head table.
+    # Survival-head knobs are not DTFDConfig fields; peel them off first.
     head, arm_overrides = split_head_overrides(
         all_overrides(exp_cfg), arm="dtfd", survival_loss=exp_cfg.survival_loss,
     )

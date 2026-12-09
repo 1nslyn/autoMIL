@@ -165,9 +165,7 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
         },
         source="TitanHeadConfig (titan/config.py) + shared TrainConfig",
     ),
-    # PRISM2-survival rides the same frozen-embedding linear probe as TITAN, so
-    # it declares the same knobs. Registering it is not optional: an arm absent
-    # from SEARCH_SPACE has A-2 declared-knob enforcement skipped entirely.
+    # Same frozen-embedding linear probe as TITAN, so the same knobs.
     "prism2_survival": ArmSearchSpace(
         arm="prism2_survival",
         tunable=frozenset({
@@ -201,11 +199,8 @@ SEARCH_SPACE: dict[str, ArmSearchSpace] = {
     ),
 }
 
-#: The survival head is arm-independent — every arm builds it through the same
-#: ``survival_heads`` table — so its knobs are declared ONCE here and injected
-#: into every arm, rather than copied into five ``tunable`` sets that would
-#: then be free to drift apart. Only reachable on a survival experiment;
-#: ``hparams.split_head_overrides`` refuses them on a classification run.
+#: The survival head is shared by every arm, so its knobs are declared once and
+#: added to each arm's ``tunable`` set.
 for _space in SEARCH_SPACE.values():
     SEARCH_SPACE[_space.arm] = replace(
         _space, tunable=_space.tunable | HEAD_KNOBS,

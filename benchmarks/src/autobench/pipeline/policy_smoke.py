@@ -40,13 +40,7 @@ TASK_FAMILIES = ("classification", "survival")
 ARMS = ("abmil", "clam", "dtfd", "nnmil", "titan", "prism2_survival")
 #: The call order each arm's CLASSIFICATION trainer uses between two stopping
 #: decisions; every non-DTFD survival adapter zeroes before the forward pass.
-#: ``prism2_survival`` shares TITAN's entry verbatim because it shares TITAN's
-#: trainer: both are SLIDE_EMBEDDING_FRAMEWORKS, so _gpu_worker dispatches
-#: them down the same branch and the head they train is the same frozen-
-#: embedding probe. An arm missing from ARMS is not a soft failure -- the
-#: smoke runner exits 2 (usage) and `automil submit` refuses every policy
-#: variant for that cell before it can be charged, which silently closes the
-#: whole train-only channel the protocol leaves open.
+#: ``prism2_survival`` shares TITAN's trainer, so it shares TITAN's entry.
 ARM_ORDER = {
     "titan": CALL_ORDERS[0], "nnmil": CALL_ORDERS[0],
     "prism2_survival": CALL_ORDERS[0],

@@ -455,12 +455,8 @@ def _generate_survival_training_config(
     trainers read them from the plan's config fallback. LR follows nnMIL's
     survival planner default (1e-4).
 
-    The head's own knobs (``nll_bins``'s override, the loss hyperparameters)
-    are deliberately NOT seeded here. They travel the arm-independent head
-    channel (``config.HEAD_KNOBS``) instead, so nnMIL resolves them exactly the
-    way the four adapter arms do — and so a plan cached from an older code
-    version cannot make them unreachable. ``nll_bins`` itself stays because the
-    plan is also what fixes ``num_classes`` at prep time.
+    Head-knob overrides (``config.HEAD_KNOBS``) are not seeded here; nnMIL
+    resolves them at train time, the same way the adapter arms do.
     """
     feat_dim = feature_stats["feature_dimension"]
     hidden_dim = 256

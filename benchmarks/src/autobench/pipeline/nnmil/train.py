@@ -41,12 +41,7 @@ def select_nnmil_trainer(task_type: str, survival_loss: str | None) -> str:
 
 
 def plan_nll_bins(plan: dict) -> int:
-    """The plan's own bin count — the default the head channel overrides.
-
-    ``nll_bins`` is written at plan top level AND into
-    ``training_configuration`` (prepare.py fixes ``num_classes`` from it), so
-    prefer the latter and fall back.
-    """
+    """The plan's bin count, preferring ``training_configuration``'s copy."""
     return plan.get("training_configuration", {}).get(
         "nll_bins", plan.get("nll_bins", 4)
     )

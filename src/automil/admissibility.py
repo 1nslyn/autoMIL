@@ -118,8 +118,7 @@ class CandidatePolicy:
     protected: tuple[str, ...] = ()
     allowed_override_options: tuple[str, ...] = ()
     #: ``((option, (value, ...)), ...)`` — an option named here may only
-    #: carry a declared value. Opening an option without bounding its values
-    #: would let one admissible flag smuggle in an inadmissible run.
+    #: carry a declared value.
     allowed_override_values: tuple[tuple[str, tuple[str, ...]], ...] = ()
     allowed_variant_kinds: tuple[str, ...] = ()
     identity_locked_hparams: tuple[str, ...] = ()
@@ -285,10 +284,8 @@ class CandidatePolicy:
                 f"{list(self.allowed_override_options)}",
             )
 
-        # An option can be admissible while the value it carries is not: the
-        # head selector is allowed to move within one family of objectives, not
-        # to reach a different head width or an unfit loss. Bound it here, at
-        # the same place the option itself is bounded, so there is one gate.
+        # An admissible option can still carry an inadmissible value; bound it
+        # in the same gate as the option itself.
         menus = dict(self.allowed_override_values)
         off_menu = tuple(
             f"{option}={value!r}"

@@ -122,8 +122,6 @@ def train_titan_survival_fold(
     torch_device = torch.device(device if torch.cuda.is_available() else "cpu")
     survival_loss = exp_cfg.survival_loss or "cox"
     is_binned = uses_time_bins(survival_loss)
-    # The head's own knobs ride the arm-independent head channel, not the
-    # TITAN head config — peel and resolve them as every other arm does.
     head, _ = split_head_overrides(
         all_overrides(exp_cfg), arm=exp_cfg.framework.value,
         survival_loss=survival_loss,

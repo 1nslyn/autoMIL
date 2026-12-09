@@ -81,34 +81,21 @@ TILE_ARMS = (
     ("dtfd", "dtfd_models"),
 )
 #: The tile+TITAN grid: len(DATASETS) x 2 tasks x (4 tile arms x 3 encoders
-#: + TITAN) = 130 rows, in that nested order. Named because the manifest is
-#: no longer exactly this — PRISM2_CELLS appends to it — and every census
-#: below derives from the two together rather than restating a literal.
+#: + TITAN) = 130 rows, in that nested order. PRISM2_CELLS append to it.
 BASE_GRID_CELL_COUNT = len(DATASETS) * 2 * (len(TILE_ARMS) * len(ENCODERS) + 1)
-#: The second slide-encoder arm. TITAN runs on every (dataset, task) pair of
-#: the grid above; PRISM2-survival is a survival-TUNED slide encoder
-#: (``paige-ai/Prism2-survival``, extracted offline from Virchow2 class tokens
-#: by benchmarks/scripts/extract_prism2_survival.py), so it is declared only
-#: where it is both extracted and on-label: TCGA-HNSC overall survival.
-#:
-#: These rows are APPENDED AFTER the whole 130-row grid, never interleaved
-#: into it. That is load-bearing: a cell's activity exporter port is
-#: ACTIVITY_METRICS_PORT + its manifest row index, and already-registering
-#: cells have that port baked into their locked ``.claude/settings.json``.
-#: Appending leaves every pre-existing row index — and so every pre-existing
-#: port — untouched. Adding a row anywhere else would renumber the tail.
+#: The second slide-encoder arm. PRISM2-survival is a survival-tuned encoder
+#: (``paige-ai/Prism2-survival``), so it is declared only where it is extracted
+#: and on-label: TCGA-HNSC overall survival. Its rows are appended after the
+#: grid, never interleaved: a cell's activity exporter port is
+#: ACTIVITY_METRICS_PORT + its manifest row index.
 PRISM2_CELLS = (("tcga_hnsc", "os"),)
-#: PRISM2-survival is a survival checkpoint; the loop below assumes it and
-#: the census derivations depend on it.
 if any(task != "os" for _, task in PRISM2_CELLS):
     raise AssertionError("PRISM2_CELLS must name survival cells only")
 if any(dataset not in DATASETS for dataset, _ in PRISM2_CELLS):
     raise AssertionError("PRISM2_CELLS names a dataset outside DATASETS")
 PRISM2_FRAMEWORK = "prism2_survival"
 MANIFEST_CELL_COUNT = BASE_GRID_CELL_COUNT + len(PRISM2_CELLS)
-#: Per-dataset manifest census: 26 grid rows plus whatever PRISM2 rows that
-#: dataset earned. Deliberately no longer a flat 26 for every dataset — the
-#: arm set is not uniform across cohorts and the validator must say so.
+#: Per-dataset manifest census: 26 grid rows plus that dataset's PRISM2 rows.
 PER_DATASET_CENSUS = {
     dataset: 2 * (len(TILE_ARMS) * len(ENCODERS) + 1)
     + sum(1 for prism2_dataset, _ in PRISM2_CELLS if prism2_dataset == dataset)
@@ -151,8 +138,8 @@ VALIDATION_SCHEMA_BY_FAMILY = {
 }
 #: 39 binary (kras, idh1, tp53) + 13 nominal multiclass (immune_class,
 #: deliberately non-ordinal per its dataset YAML) + 13 ordinal (grade,
-#: ``ordinal: true``) + 65 survival (os) = the 130-cell grid; the appended
-#: PRISM2 rows are survival by construction and land in that family.
+#: ``ordinal: true``) + 65 survival (os) = the 130-cell grid, plus the PRISM2
+#: survival rows.
 TASK_FAMILY_CENSUS = {
     "binary": 39, "multiclass": 13, "ordinal": 13,
     "survival": 65 + len(PRISM2_CELLS),
@@ -288,10 +275,8 @@ SUBMIT_CLOCK_SKEW_TOLERANCE_SECONDS = 120
 # false-lock another arm's legitimate knob.
 EXPECTED_ALLOWED_OVERRIDE_OPTIONS = ("--hparams", "--policy-variant")
 
-#: Survival cells additionally expose the head selector. The option is
-#: campaign-owned rather than template-declared because its value menu is
-#: per-arm: a template is per-dataset and cannot know that cox has no
-#: trainer on DTFD or on CLAM's multi-branch head.
+#: Survival cells additionally expose the head selector. Campaign-owned, not
+#: template-declared, because its value menu depends on the cell's arm.
 HEAD_SELECTOR_OPTION = "--survival_loss"
 EXPECTED_IDENTITY_LOCKED_HPARAMS = (
     "no_inst_cluster", "bag_weight",  # clam defining-loss switches
@@ -519,9 +504,9 @@ def load_active_roster(repo_root: Path | None = None) -> dict[str, Any]:
     be a non-empty list of unique strings that are all members of
     ``DATASETS``, and ``cells`` must be the exact count that roster implies
     (``PER_DATASET_CENSUS`` summed over the named cohorts, the same
-    per-dataset census the manifest itself enforces — 26 grid rows plus any
-    PRISM2 row that cohort earned). A malformed or missing roster must stop
-    every consumer cold rather than silently fall back to the full manifest.
+    per-dataset census the manifest itself enforces). A malformed or missing
+    roster must stop every consumer cold rather than silently fall back to
+    the full manifest.
     """
     if repo_root is None:
         repo_root = Path(__file__).resolve().parents[3]
@@ -579,15 +564,9 @@ def _override_surface(
 ) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]]]:
     """The run-command options this cell's agent may pass, and their values.
 
-    A classification cell has no head to choose. A survival cell may move
-    between the objectives ITS OWN arm can train: ``arm_admits_survival_loss``
-    is the single authority, so the menu can never offer a combination the grid
-    refuses -- cox on DTFD would be rejected at runtime anyway, and an attempt
-    spent on a guaranteed rejection is an attempt stolen from the budget.
-
-    mse/mae are absent by construction: they are outside
-    ``ADAPTER_SURVIVAL_LOSSES`` because they drop censoring, which is not a
-    recipe choice to leave to search.
+    A survival cell may choose among the objectives its own arm can train
+    (``arm_admits_survival_loss``), so the menu never offers a combination the
+    grid refuses. A classification cell has no head to choose.
     """
     if cell["survival_loss"] is None:
         return EXPECTED_ALLOWED_OVERRIDE_OPTIONS, {}
@@ -630,9 +609,7 @@ def _run_command(cell: Mapping[str, Any], stage: str) -> str:
     return shlex.join(tokens)
 
 
-#: Framework values whose encoder is a pre-extracted slide embedding, so a cell
-#: runs in the "slide" regime (one vector per slide) rather than over tiles.
-#: Mirrors pipeline.config.SLIDE_EMBEDDING_FRAMEWORKS, by value.
+#: Framework values that run in the "slide" regime (one vector per slide).
 _SLIDE_REGIME_FRAMEWORKS = frozenset({f.value for f in SLIDE_EMBEDDING_FRAMEWORKS})
 
 
@@ -792,10 +769,8 @@ def _frozen_guard(
 def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
     """Build the frozen manifest from the five pinned dataset YAMLs.
 
-    Two passes, and the order between them is part of the contract: the
-    130-row tile+TITAN grid first, then the appended ``PRISM2_CELLS`` rows.
-    Manifest row index is a cell's activity exporter port, so the grid's rows
-    must keep the positions they have always had.
+    The 130-row tile+TITAN grid comes first and the ``PRISM2_CELLS`` rows after
+    it, so every grid row keeps its index (and activity exporter port).
     """
     repo_root = repo_root.resolve()
     guard_margins_path = repo_root / GUARD_MARGINS_PATH
@@ -846,8 +821,7 @@ def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
         policy_rel = policy_path.relative_to(repo_root).as_posix()
         policy_hash = file_sha256(policy_path)
         policy_sources[policy_rel] = policy_hash
-        # Held for the appended PRISM2 pass below, which must reuse the very
-        # same source locks rather than re-hashing and risking a split read.
+        # Reused by the PRISM2 pass below rather than hashing the files again.
         locks_by_dataset[dataset] = (
             config_rel, config_hash, policy_rel, policy_hash,
         )
@@ -892,11 +866,7 @@ def build_preprint_manifest(repo_root: Path) -> dict[str, Any]:
             f"tile+TITAN grid built {len(cells)} rows, expected "
             f"{BASE_GRID_CELL_COUNT}"
         )
-    # --- appended slide-encoder rows -------------------------------------
-    # PRISM2-survival trains only a head on a frozen slide embedding, exactly
-    # like TITAN, so it needs no model roster in the dataset YAML: the arm IS
-    # the encoder. survival_loss follows the cohort's pinned objective, which
-    # the grid pass already verified is ['nllsurv'].
+    # PRISM2 rows: like TITAN, the arm IS the encoder, so no model roster.
     for dataset, task in PRISM2_CELLS:
         config_rel, config_hash, policy_rel, policy_hash = locks_by_dataset[dataset]
         cells.append(_cell_record(
@@ -1313,10 +1283,7 @@ def materialize_discovery_cells(
         config["files"] = {
             "editable": [f"{adir_rel}/variants/_policies/*.py"],
         }
-        # Campaign-owned, template-independent, audited below: the template is
-        # per-dataset and cannot know which objectives THIS cell's arm can
-        # train. Written here so one function decides it and the audit checks
-        # the same function's answer.
+        # Campaign-owned (see _override_surface); the audit checks the same answer.
         options, values = _override_surface(cell)
         registry = config.setdefault("registry", {})
         registry["allowed_override_options"] = list(options)
@@ -1677,10 +1644,7 @@ def audit_materialized_campaign(
                 )
         regimes.setdefault((cell["framework"], cell["task_type"]), cell_id)
 
-    # Derived from the arm DECLARATIONS above, not from the manifest rows the
-    # loop just walked — an expectation read off the same data it is checking
-    # would pass no matter which arms went missing. The grid arms owe both
-    # task types; an appended arm owes only the task types it was declared on.
+    # Derived from the arm declarations, not from the rows being checked.
     expected_regimes = {
         (framework, task_type)
         for framework in (*(arm for arm, _ in TILE_ARMS), "titan")

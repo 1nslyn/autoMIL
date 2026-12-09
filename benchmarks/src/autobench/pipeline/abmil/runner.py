@@ -79,8 +79,7 @@ def run_abmil_experiment(
     # silently discarded. ABMILConfig stays the source of truth for defaults;
     # explicitly-set overrides are layered on top (None values are dropped, so an
     # unset flag can never pull this arm onto the shared schedule).
-    # The survival head's knobs are not ABMILConfig fields — peel them off
-    # before the arm slice, then resolve them through the shared head table.
+    # Survival-head knobs are not ABMILConfig fields; peel them off first.
     head, arm_overrides = split_head_overrides(
         all_overrides(exp_cfg), arm="abmil", survival_loss=exp_cfg.survival_loss,
     )

@@ -53,9 +53,8 @@ class RegistryConfig:
     protected: tuple[str, ...] = ()              # glob patterns (relative to project root)
     mode: Mode = "free"                          # D-31: default free
     allowed_override_options: tuple[str, ...] = ()
-    #: ``((option, (value, ...)), ...)`` — sorted pairs rather than a dict so
-    #: the config stays frozen and hashable. An option listed here may only
-    #: carry one of its declared values; one not listed is unconstrained.
+    #: ``((option, (value, ...)), ...)`` — sorted pairs so the config stays
+    #: hashable. An option not listed here is unconstrained.
     allowed_override_values: tuple[tuple[str, tuple[str, ...]], ...] = ()
     allowed_variant_kinds: tuple[str, ...] = ()
     identity_locked_hparams: tuple[str, ...] = ()
@@ -93,9 +92,7 @@ def _coerce_value_menus(
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """Coerce a YAML mapping of option -> allowed values to sorted pairs.
 
-    Sorted so two configs that declare the same menu in a different order hash
-    identically: this feeds ``CandidatePolicy.policy_hash``, which is part of
-    candidate identity.
+    Sorted so the same menu in a different order gives the same policy hash.
     """
     if raw is None:
         return ()

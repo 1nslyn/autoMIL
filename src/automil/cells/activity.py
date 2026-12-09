@@ -677,14 +677,8 @@ def _parse_active_samples(exposition: str) -> dict[str, float]:
         activity_type = _identifier(attributes.get("type"), "type")
         if activity_type not in {"cli", "user"}:
             raise ActivityError(f"unsupported active-time type {activity_type!r}")
-        # A mid-session `/login` re-registers this session's counters under
-        # the new account rather than replacing them, so one session_id can
-        # carry disjoint series per account (claude_code_active_time_total's
-        # own user_account_uuid label distinguishes them). Keying on account
-        # too — instead of (session_id, type) alone — lets the sum below add
-        # those genuinely disjoint segments together instead of raising on
-        # what looks like, but is not, the same series reported twice. A true
-        # duplicate (same session, type, AND account) still raises.
+        # A mid-session `/login` adds a second series under the new account
+        # for the same session_id; those are disjoint and summed below.
         account = attributes.get("user_account_uuid", "")
         key = (session_id, activity_type, account)
         if key in by_series:

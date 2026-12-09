@@ -606,20 +606,8 @@ class TestHarnessCoverage:
 
 
 def test_every_manifest_arm_is_known_to_the_smoke_runner():
-    """An arm the smoke runner does not know silently closes a cell's whole
-    train-only channel.
-
-    ``materialize_discovery_cells`` appends ``--arm <cell framework>`` to every
-    cell's ``registry.policy_smoke`` command, and ``automil submit`` runs that
-    command before it charges an attempt. An arm missing from ``ARMS`` makes
-    the runner exit 2 (usage), so EVERY policy variant for that cell is refused
-    -- not one attempt lost, but the entire source-level surface the protocol
-    leaves open, for all 30 attempts. It is invisible until an agent tries to
-    submit a policy, which is deep into a metered session.
-
-    Observed live on 2026-09-28: the appended PRISM2-survival cell reached its
-    agent with ``--arm prism2_survival`` unregistered here.
-    """
+    """An arm missing from ``ARMS`` makes the smoke runner exit 2, so
+    ``automil submit`` refuses every policy variant for that cell."""
     import json
     from pathlib import Path
 

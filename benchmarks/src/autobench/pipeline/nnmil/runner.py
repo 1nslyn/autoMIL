@@ -78,9 +78,7 @@ def run_nnmil_experiment(
     # hyperparameter component, and concurrent experiments cannot fight over it),
     # and a tuned run materialises its own derived plan inside its own results
     # directory — which is also where the provenance belongs.
-    # The head knobs are peeled off first: they configure the shared survival
-    # head, not nnMIL's plan, and `train.py` resolves them straight from the
-    # override channel. Leaving them in would fail here as unknown plan keys.
+    # Head knobs are not plan keys; `train.py` resolves them itself.
     _head, _overrides = split_head_overrides(
         all_overrides(exp_cfg), arm="nnmil", survival_loss=exp_cfg.survival_loss,
     )
