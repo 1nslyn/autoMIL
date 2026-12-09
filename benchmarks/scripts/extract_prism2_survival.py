@@ -38,13 +38,22 @@ _DST_ENCODER = "features_prism2_survival"
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     src = p.add_mutually_exclusive_group(required=True)
-    src.add_argument("--dataset", help="dataset name or YAML path (resolves paths via autobench.config)")
-    src.add_argument("--features-base-dir", help="explicit <...>/20x_224px_0px_overlap directory")
+    src.add_argument(
+        "--dataset", help="dataset name or YAML path (resolves paths via autobench.config)",
+    )
+    src.add_argument(
+        "--features-base-dir", help="explicit <...>/20x_224px_0px_overlap directory",
+    )
     p.add_argument("--gpu", default="0", help="CUDA device index for CUDA_VISIBLE_DEVICES")
-    p.add_argument("--batch-tiles", type=int, default=0,
-                   help="if >0, cap tiles per slide (debug only; changes the embedding)")
+    p.add_argument(
+        "--batch-tiles", type=int, default=0,
+        help="if >0, cap tiles per slide (debug only; changes the embedding)",
+    )
     p.add_argument("--limit", type=int, default=0, help="process at most N slides (debug)")
-    p.add_argument("--overwrite", action="store_true", help="re-extract slides that already have output")
+    p.add_argument(
+        "--overwrite", action="store_true",
+        help="re-extract slides that already have output",
+    )
     return p.parse_args()
 
 

@@ -59,7 +59,7 @@ _FRAMEWORK_MAP: dict[str, Framework] = {
     "dtfd": Framework.DTFD,
     "titan": Framework.TITAN,
     "abmil": Framework.ABMIL,
-    "prism2_survival": Framework.PRISM2,
+    "prism2_survival": Framework.PRISM2_SURVIVAL,
 }
 
 # L-1: source name shown in the empty-roster error, per framework. The

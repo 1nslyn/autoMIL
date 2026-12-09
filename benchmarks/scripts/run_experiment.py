@@ -706,7 +706,7 @@ def main() -> None:
         "abmil": Framework.ABMIL,
         "dtfd": Framework.DTFD,
         "titan": Framework.TITAN,
-        "prism2_survival": Framework.PRISM2,
+        "prism2_survival": Framework.PRISM2_SURVIVAL,
     }
     framework = _FRAMEWORK_MAP[args.framework]
     # A slide-embedding framework has no tile-encoder axis: its pseudo-key isn't

@@ -10,16 +10,16 @@ import json
 import os
 import time
 
-from autobench.pipeline.config import ExperimentConfig, get_nnmil_runtime_overrides
+from autobench.pipeline.config import (
+    DISCRETE_SURVIVAL_LOSSES,
+    ExperimentConfig,
+    get_nnmil_runtime_overrides,
+)
 from autobench.pipeline.evaluate import file_sha256_or_none
+from autobench.pipeline.hparams import all_overrides, split_head_overrides
 from autobench.pipeline.nnmil.evaluate import normalize_nnmil_metrics
 from autobench.pipeline.policy_dispatch import PolicyRuntime
-from autobench.pipeline.hparams import all_overrides, split_head_overrides
-from autobench.pipeline.survival_heads import (
-    DISCRETE_SURVIVAL_LOSSES,
-    build_loss,
-    resolve_head,
-)
+from autobench.pipeline.survival_heads import build_loss, resolve_head
 
 
 def select_nnmil_trainer(task_type: str, survival_loss: str | None) -> str:
@@ -27,10 +27,11 @@ def select_nnmil_trainer(task_type: str, survival_loss: str | None) -> str:
 
     One of ``"classification"``, ``"survival"`` (cox/mse/mae), or
     ``"survival_porpoise"`` (the discrete time-bin trainer: nllsurv,
-    deephit). Unit-testable without nnMIL or a GPU — the head registry it
-    reads defers every nnMIL import. Note the divergence from nnMIL's
-    reference, which picks the porpoise trainer by ``batch_size==1``; here
-    selection is strictly by whether the loss trains against time bins.
+    deephit). Unit-testable without nnMIL or a GPU — the discrete-loss
+    taxonomy it reads lives in the torch-free config layer. Note the
+    divergence from nnMIL's reference, which picks the porpoise trainer by
+    ``batch_size==1``; here selection is strictly by whether the loss trains
+    against time bins.
     """
     if task_type != "survival":
         return "classification"
@@ -88,9 +89,10 @@ def train_nnmil_fold(
     head, _ = split_head_overrides(
         all_overrides(exp_cfg), arm="nnmil", survival_loss=survival_loss,
     )
-    nll_bins, loss_kwargs = resolve_head(
-        survival_loss, head, plan_nll_bins(plan),
-    ) if survival_loss else (plan_nll_bins(plan), {})
+    nll_bins, loss_kwargs = (
+        resolve_head(survival_loss, head, plan_nll_bins(plan))
+        if survival_loss else (plan_nll_bins(plan), {})
+    )
 
     # Set CUDA device for nnMIL
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", device.replace("cuda:", ""))

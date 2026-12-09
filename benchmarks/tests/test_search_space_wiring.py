@@ -113,7 +113,7 @@ _FRAMEWORK = {
     "abmil": Framework.ABMIL,
     "dtfd": Framework.DTFD,
     "titan": Framework.TITAN,
-    "prism2_survival": Framework.PRISM2,
+    "prism2_survival": Framework.PRISM2_SURVIVAL,
     "nnmil": Framework.NNMIL,
 }
 

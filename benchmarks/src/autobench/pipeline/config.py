@@ -80,7 +80,7 @@ class Framework(str, Enum):
     DTFD = "dtfd"
     TITAN = "titan"
     ABMIL = "abmil"
-    PRISM2 = "prism2_survival"
+    PRISM2_SURVIVAL = "prism2_survival"
 
 
 #: Frameworks whose "encoder" IS a frozen slide embedding: one pre-extracted
@@ -88,7 +88,7 @@ class Framework(str, Enum):
 #: model_type axis to sweep, and only a head to train. The arm reads its
 #: features and manifest from ``encoder_key``, so adding a slide encoder here
 #: is the whole registration -- no per-encoder branch anywhere downstream.
-SLIDE_EMBEDDING_FRAMEWORKS = frozenset({Framework.TITAN, Framework.PRISM2})
+SLIDE_EMBEDDING_FRAMEWORKS = frozenset({Framework.TITAN, Framework.PRISM2_SURVIVAL})
 
 
 def arm_admits_survival_loss(

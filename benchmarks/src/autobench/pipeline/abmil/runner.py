@@ -18,7 +18,6 @@ import torch
 from autobench.pipeline.abmil.config import ABMILConfig
 from autobench.pipeline.abmil.dataset import load_abmil_split, load_abmil_survival_split
 from autobench.pipeline.abmil.survival_train import train_abmil_survival_fold
-from autobench.pipeline.survival_heads import resolve_head
 from autobench.pipeline.abmil.train import train_abmil_fold
 from autobench.pipeline.clam.runner import _write_fold_result_json
 from autobench.pipeline.config import ExperimentConfig
@@ -28,6 +27,7 @@ from autobench.pipeline.hparams import (
     split_head_overrides,
 )
 from autobench.pipeline.results_cache import resolve_results_dir
+from autobench.pipeline.survival_heads import resolve_head
 from autobench.pipeline.evaluate import (
     compute_confidence_intervals,
     pooled_val_block,

@@ -115,9 +115,8 @@ def run_dtfd_experiment(
             "distillation supervises each pseudo-bag with the slide's own "
             "target, but cox's partial-likelihood loss needs a risk set of "
             "different patients' relative event-time ordering -- there is no "
-            "such comparison within one slide's pseudo-bags. nllsurv (a "
-            "discrete time-bin classification problem) is the only survival "
-            "loss DTFD supports."
+            "such comparison within one slide's pseudo-bags. Only the "
+            "discrete time-bin heads (nllsurv, deephit) are supported."
         )
 
     h5_dir = _resolve_h5_dir(benchmark_dir, exp_cfg)

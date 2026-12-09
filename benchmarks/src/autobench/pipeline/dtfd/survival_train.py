@@ -1,14 +1,15 @@
-"""nllsurv-only survival training for DTFD-MIL's two-tier pseudo-bag distillation.
+"""Discrete-head survival training for DTFD-MIL's two-tier pseudo-bag distillation.
 
 Preserves DTFD's defining trick: each random pseudo-bag is supervised with
 the SAME target as the slide it was split from (mirrors
 ``dtfd/train.py::_pseudo_bag_forward`` repeating the slide's classification
-label into ``sub_labels``). For nllsurv, that target is the slide's
-discretized (bin_idx, censor) pair -- a valid per-slide analog since nllsurv
-is a discrete time-bin classification problem in disguise. ``NLLSurvLoss``
-replaces ``CrossEntropyLoss`` at both tiers; everything else about the
-two-tier optimization (disjoint tier-1/tier-2 optimizers, grad clipping,
-detached tier-2 input) is unchanged from the classification trainer.
+label into ``sub_labels``). For the discrete heads (nllsurv, deephit), that
+target is the slide's discretized (bin_idx, censor) pair -- a valid per-slide
+analog since both are discrete time-bin classification problems in disguise.
+The head's loss (``survival_heads.build_loss``) replaces ``CrossEntropyLoss``
+at both tiers; everything else about the two-tier optimization (disjoint
+tier-1/tier-2 optimizers, grad clipping, detached tier-2 input) is unchanged
+from the classification trainer.
 
 Cox is NOT supported here: its partial-likelihood loss needs a risk set of
 *different patients*' relative event-time ordering, and there is no such
@@ -39,8 +40,8 @@ from autobench.pipeline.evaluate import (
     write_survival_predictions_csv,
 )
 from autobench.pipeline.policy_dispatch import PolicyRuntime
-from autobench.pipeline.survival_heads import build_loss, risk_from_logits
 from autobench.pipeline.selection import SelectionTracker
+from autobench.pipeline.survival_heads import build_loss, risk_from_logits
 
 # The framework-agnostic survival core lives under the vendored nnMIL tree;
 # import it adapter -> lib (the normal autobench direction).
@@ -269,7 +270,7 @@ def train_dtfd_survival_fold(
     fold_dir: str | None = None,
     loss_kwargs: dict | None = None,
 ) -> dict:
-    """Train one DTFD-MIL survival (nllsurv) fold; return shared-schema c-index metrics.
+    """Train one DTFD-MIL discrete-head survival fold; return shared-schema c-index metrics.
 
     Restores pristine torch grad state on return (mirrors
     ``train_dtfd_fold``'s discipline for a shared-process orchestrator).

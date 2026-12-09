@@ -25,8 +25,9 @@ from autobench.pipeline.clam._imports import CLAM_SB, CLAM_MB, get_optim
 from autobench.pipeline.clam.dataset import load_survival_fold_splits
 from autobench.pipeline.config import ExperimentConfig, TrainConfig
 from autobench.pipeline.evaluate import file_sha256_or_none, write_survival_predictions_csv
-from autobench.pipeline.policy_dispatch import PolicyRuntime
 from autobench.pipeline.hparams import all_overrides, split_head_overrides
+from autobench.pipeline.policy_dispatch import PolicyRuntime
+from autobench.pipeline.selection import SelectionTracker
 from autobench.pipeline.survival_heads import (
     build_loss,
     head_width,
@@ -34,7 +35,6 @@ from autobench.pipeline.survival_heads import (
     risk_from_logits,
     uses_time_bins,
 )
-from autobench.pipeline.selection import SelectionTracker
 
 # The framework-agnostic survival core lives under the vendored nnMIL tree;
 # import it adapter -> lib (the normal autobench direction).
@@ -148,10 +148,10 @@ def train_survival_fold(
     is_binned = uses_time_bins(loss_type)
     # The head's own knobs ride the arm-independent head channel, not the
     # CLAM transport — peel and resolve them the way every other arm does.
-    _head, _ = split_head_overrides(
+    head, _ = split_head_overrides(
         all_overrides(exp_cfg), arm="clam", survival_loss=loss_type,
     )
-    n_bins, loss_kwargs = resolve_head(loss_type, _head, exp_cfg.task.nll_bins)
+    n_bins, loss_kwargs = resolve_head(loss_type, head, exp_cfg.task.nll_bins)
     n_out = head_width(loss_type, n_bins)
     model_type = exp_cfg.model.model_type
 

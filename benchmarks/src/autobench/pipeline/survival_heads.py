@@ -8,9 +8,8 @@ wide it is, what it optimises, and how its output becomes a risk score — live
 here once.
 
 Adding a loss is one entry in :data:`SURVIVAL_HEADS` plus, if it is discrete,
-its name in
-:data:`~autobench.pipeline.config.DISCRETE_SURVIVAL_LOSSES`; the arms never
-name a loss again.
+its name in :data:`~autobench.pipeline.config.DISCRETE_SURVIVAL_LOSSES`; the
+arms never name a loss again.
 """
 
 from __future__ import annotations
@@ -60,10 +59,10 @@ class DeepHitLoss(nn.Module):
       being only reported, so a run cannot improve its loss while leaving the
       c-index flat as easily.
 
-    ``alpha`` and ``sigma`` are part of the head's definition rather than a
-    search knob, for the same reason ``nll_bins`` is (see
-    ``search_space.py``): they change what the objective *means*, so two cells
-    that disagree on them are not the same experiment.
+    ``alpha`` and ``sigma`` are tunable per cell as ``deephit_alpha`` /
+    ``deephit_sigma`` (``config.LOSS_HPARAMS``). They are named per loss
+    rather than shared because they change what the objective *means*:
+    ``nllsurv_alpha`` is a different mixture on a different head.
 
     Signature matches :class:`NLLSurvLoss` so the trainers stay loss-agnostic:
     ``h`` are the bin logits ``(B, n_bins)``, ``y`` the event/censoring bin
@@ -152,10 +151,10 @@ class SurvivalHead:
     Attributes:
         make_loss: builds the objective (one instance per fold). Accepts this
             head's own hyperparameters as keyword arguments (see
-            :data:`LOSS_HPARAMS`); every head ignores extras gracefully
-            because none is called with another head's kwargs (``build_loss``
-            only ever forwards ``loss_kwargs_for(loss_type, ...)``, which is
-            scoped to ``loss_type`` by construction).
+            :data:`LOSS_HPARAMS`). No head has to tolerate another head's
+            kwargs: ``build_loss`` only ever receives
+            ``loss_kwargs_for(loss_type, ...)``, which is scoped to
+            ``loss_type`` by construction.
         risk: maps a batch of logits to a scalar risk score, higher = earlier
             event, which is the orientation ``survival_c_index`` expects.
     """
@@ -192,6 +191,7 @@ SURVIVAL_HEADS: dict[str, SurvivalHead] = {
         risk=_pmf_risk,
     ),
 }
+
 
 def loss_kwargs_for(loss_type: str, head: Mapping[str, Any]) -> dict[str, Any]:
     """``loss_type``'s ``make_loss`` kwargs, taken from this cell's head knobs.
@@ -254,7 +254,7 @@ def head_width(loss_type: str, nll_bins: int) -> int:
 def build_loss(loss_type: str, **kwargs: Any) -> nn.Module:
     """The objective for ``loss_type``, with this head's own hyperparameters.
 
-    ``kwargs`` should come from :func:`loss_kwargs_from_config` — passing a
+    ``kwargs`` should come from :func:`resolve_head` — passing a
     raw override dict through unfiltered would forward another head's knob
     straight to this one's constructor, which is a ``TypeError`` at best
     (unknown kwarg) and a silent wrong-parameter collision at worst if the

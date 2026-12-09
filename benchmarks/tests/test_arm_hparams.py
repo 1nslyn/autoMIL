@@ -155,10 +155,9 @@ class TestNnmilPlanPath:
         assert (out["deephit_alpha"], out["deephit_sigma"]) == (0.6, 0.3)
 
     def test_deephit_alpha_raises_on_an_nllsurv_plan(self):
-        """deephit_alpha set on a cell training nllsurv must fail loud — its
-        plan carries only nllsurv_alpha (prepare.py seeds one loss's names,
-        never the other's), so this is the same unknown-key path as any other
-        knob that doesn't belong to this arm's constructed config."""
+        """deephit_alpha on a plan training nllsurv must fail loud — the plan
+        carries only nllsurv_alpha, so this is the same unknown-key path as
+        any other knob that doesn't belong to this arm's constructed config."""
         plan = {**self._plan(), "survival_loss": "nllsurv", "num_classes": 4,
                 "nll_bins": 4, "nllsurv_alpha": 0.0}
         with pytest.raises(ValueError):

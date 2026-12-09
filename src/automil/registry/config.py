@@ -88,7 +88,6 @@ def _coerce_str_tuple(raw: object, key: str) -> tuple[str, ...]:
     return tuple(out)
 
 
-
 def _coerce_value_menus(
     raw: object, key: str,
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -112,6 +111,7 @@ def _coerce_value_menus(
             tuple(sorted(_coerce_str_tuple(values, f"{key}[{option}]"))),
         ))
     return tuple(sorted(menus))
+
 
 def load_registry_config(automil_dir: Path) -> RegistryConfig:
     """Load the registry section from automil/config.yaml.
