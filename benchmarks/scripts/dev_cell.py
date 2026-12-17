@@ -10,7 +10,7 @@ A seed replicate (``materialize --seed N``, N other than the protocol seed) is t
 same cell trained under another seed, in the sibling folder ``<cell>__seed<N>``.
 
 Subcommands
-    materialize  write one cell's config and scaffold, idempotently (needs the devcv
+    materialize  write one cell's config and scaffold, idempotently (needs the cell's
                  splits for the companion guard, or --no-guard)
     readout      per-attempt paired lift, selected epochs and the offline winner verdict
     batch        propose and submit a JSON list of recipe attempts, idempotently
@@ -71,9 +71,10 @@ ARMS: Mapping[str, tuple[str, str]] = {
 }
 #: TITAN is its own encoder: the slide embedding is the input and the probe the only model.
 TITAN = "titan"
-#: The partitions a dev cell trains on: the campaign's devcv and its two re-score partitions,
-#: which keep fold 0's test slides and draw fresh folds from the same development slides.
-STRATEGIES: Mapping[str, str] = {SPLIT_STRATEGY: "", "devcv_r1": "r1", "devcv_r2": "r2"}
+#: The partitions a dev cell trains on, with their folder suffixes: the campaign's devcv and its
+#: two re-score partitions, which keep fold 0's test slides and draw fresh folds from the same
+#: development slides, and the standard outer 5-fold, where each fold tests on its own fifth.
+STRATEGIES: Mapping[str, str] = {SPLIT_STRATEGY: "", "devcv_r1": "r1", "devcv_r2": "r2", "standard": "std"}
 #: Template keys that describe the template's own cohort or the campaign machinery.
 DROPPED_TEMPLATE_KEYS = frozenset({"campaign", "activity", "baseline", "cohort"})
 #: Wall-clock accounting with a budget the eval count always reaches first.
@@ -284,7 +285,7 @@ def build_dev_config(
     Starts from ``template_path`` and overwrites the blocks the campaign
     materializer owns, through the materializer's own helpers. ``out_root`` is
     the directory the cell folder will live in (default ``benchmarks/experiments/dev``).
-    The cell carries the companion guard derived from the mounted devcv splits; a
+    The cell carries the companion guard derived from the mounted splits; a
     cell for which none can be derived is refused unless ``no_guard`` asks for a
     cell without one. ``seed`` is the training seed of the run command. The prepared
     splits are reused as they are, so every seed trains on the same folds; a seed other
@@ -292,7 +293,9 @@ def build_dev_config(
     sibling cell with the same inputs in its own folder (``<cell>__<label>``), for a
     search method that must not share a graph with the agent's attempts. ``strategy``
     trains on a re-score partition (``devcv_r1``/``devcv_r2``, folder ``<cell>__r1``/``__r2``),
-    so a configuration chosen on devcv can be measured on folds that did not choose it.
+    so a configuration chosen on devcv can be measured on folds that did not choose it, or on
+    the standard outer 5-fold (``standard``, folder ``<cell>__std``), whose folds each test on
+    their own fifth, so a configuration chosen on other tasks can be tested on every slide.
     The titan arm trains the TITAN probe on the slide embeddings (encoder ``titan``).
     """
     dataset_yaml = Path(dataset_yaml)
@@ -459,16 +462,17 @@ def _positive_int(text: str) -> int:
 
 
 def cmd_materialize(args: argparse.Namespace) -> None:
-    out_root = Path(args.out).resolve() if args.out is not None else REPO_ROOT / DEV_ROOT
+    repo = Path(args.repo).resolve()
+    out_root = Path(args.out).resolve() if args.out is not None else repo / DEV_ROOT
     dataset_yaml = Path(args.dataset).resolve()
     try:
         spec = resolve_cell(dataset_yaml, args.task, args.encoder, args.arm, seed=args.seed, label=args.label,
                             strategy=args.strategy)
         config = build_dev_config(
             dataset_yaml, args.task, args.encoder, args.arm,
-            template_path=REPO_ROOT / TEMPLATE, eval_budget=args.eval_budget,
+            template_path=repo / TEMPLATE, eval_budget=args.eval_budget,
             max_concurrent_per_gpu=args.max_concurrent_per_gpu,
-            repo_root=REPO_ROOT, out_root=out_root, no_guard=args.no_guard, seed=args.seed, label=args.label,
+            repo_root=repo, out_root=out_root, no_guard=args.no_guard, seed=args.seed, label=args.label,
             strategy=args.strategy,
         )
         cell_dir = out_root / spec.cell_name
@@ -504,6 +508,9 @@ def build_parser() -> argparse.ArgumentParser:
     materialize.add_argument("--task", required=True)
     materialize.add_argument("--encoder", default=DEFAULT_ENCODER)
     materialize.add_argument("--arm", required=True, choices=sorted(ARMS))
+    materialize.add_argument("--repo", type=Path, default=REPO_ROOT,
+                             help="the checkout the cell trains in (default this script's own); a driver run "
+                                  "from a side checkout writes the cell into the checkout its root runs at")
     materialize.add_argument("--out", type=Path, default=None,
                              help=f"directory holding the cell folders (default {DEV_ROOT}); must be inside the repo")
     materialize.add_argument("--eval-budget", type=_positive_int, default=200,
@@ -521,10 +528,11 @@ def build_parser() -> argparse.ArgumentParser:
     materialize.add_argument("--strategy", choices=sorted(STRATEGIES), default=SPLIT_STRATEGY,
                              help="the partition to train on (default %(default)s); a re-score partition "
                                   "makes a sibling cell with a __r1 / __r2 suffix that re-measures a "
-                                  "configuration on folds that did not choose it")
+                                  "configuration on folds that did not choose it, and standard a __std "
+                                  "cell on the outer 5-fold, each fold testing on its own fifth")
     materialize.add_argument("--no-guard", action="store_true",
                              help="write the cell without a companion guard (without it, a cell whose "
-                                  "devcv splits cannot be found is refused)")
+                                  "splits cannot be found is refused)")
     materialize.set_defaults(func=cmd_materialize)
 
     readout = sub.add_parser(

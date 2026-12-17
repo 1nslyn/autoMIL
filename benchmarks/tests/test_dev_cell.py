@@ -278,6 +278,20 @@ def test_materialize_cli_writes_a_labelled_cell_beside_the_protocol_cell(dev_cel
     assert f"unchanged: {labelled}" in capsys.readouterr().out
 
 
+def test_materialize_from_a_side_checkout_writes_the_cell_into_the_checkout_it_runs_in(
+    dev_cell, tmp_path, capsys,
+):
+    repo = copy_luad_inputs(tmp_path / "cells")  # the checkout the cell trains in; the script runs elsewhere
+    dev_cell.main(["materialize", "--repo", str(repo), "--dataset", str(repo / LUAD_YAML), "--task", "kras",
+                   "--arm", "abmil", "--strategy", "standard", "--no-guard", "--label", "md"])
+    cell = repo / DEV_ROOT / "tcga_luad__kras__hoptimus1__abmil__std__md"
+
+    assert f"created: {cell}" in capsys.readouterr().out
+    config = yaml.safe_load((cell / "automil" / "config.yaml").read_text())
+    assert _flag_value(config, "--strategy") == "standard"
+    assert not (dev_cell.REPO_ROOT / DEV_ROOT / cell.name).exists()
+
+
 def test_replicates_get_their_own_viz_ports_so_they_can_run_side_by_side(dev_cell, tmp_path):
     repo = copy_luad_inputs(tmp_path / "repo")
     ports = {seed: build_luad_cell(dev_cell, repo, seed=seed)[0]["viz"]["port"] for seed in (42, 43, 44)}
@@ -305,7 +319,7 @@ def test_dev_config_refuses_a_seed_that_is_not_a_positive_integer(dev_cell, tmp_
 # --- the companion guard needs mounted splits -----------------------------------------
 
 
-def _mount_devcv_splits(root: Path, task: str = "kras") -> Path:
+def _mount_devcv_splits(root: Path, task: str = "kras", strategy: str = "devcv") -> Path:
     """Five folds of 10 validation slides (5 per class) under ``<root>/benchmark``."""
     benchmark = root / "benchmark"
     (benchmark / "dataset_csv").mkdir(parents=True)
@@ -314,7 +328,7 @@ def _mount_devcv_splits(root: Path, task: str = "kras") -> Path:
         writer = csv.writer(handle)
         writer.writerow(["slide_id", "label"])
         writer.writerows(labels.items())
-    splits = benchmark / "splits" / "devcv" / task
+    splits = benchmark / "splits" / strategy / task
     splits.mkdir(parents=True)
     for fold in range(5):
         validation = [f"s{i:02d}" for i in range(fold * 10, fold * 10 + 10)]
@@ -336,6 +350,16 @@ def test_guard_is_derived_from_the_devcv_validation_splits_when_they_are_mounted
     assert guard == derive_guard(benchmark, "devcv", "kras", range(5))
     assert guard["metric"] == "val_bacc" and guard["strategy"] == "devcv"
     assert sorted(guard["validation_class_counts"]) == ["0", "1", "2", "3", "4"]
+
+
+def test_a_standard_cell_derives_its_guard_from_the_standard_validation_splits(
+    dev_cell, tmp_path, monkeypatch,
+):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    benchmark = _mount_devcv_splits(tmp_path / "data", strategy="standard")
+    monkeypatch.setenv("AUTOBENCH_TCGA_LUAD_ROOT", str(tmp_path / "data"))
+    config, _, _ = build_luad_cell(dev_cell, repo, no_guard=False, strategy="standard")
+    assert config["scoring"]["guard"] == derive_guard(benchmark, "standard", "kras", range(5))
 
 
 @pytest.mark.parametrize("mounted", [False, True])
@@ -653,7 +677,18 @@ def test_a_rescore_partition_cell_trains_and_reads_the_fresh_partition(dev_cell,
     assert "strategy" not in base_spec.record()  # a devcv cell's record is unchanged
 
 
-def test_a_partition_outside_devcv_and_its_rescore_partitions_is_refused(dev_cell, tmp_path):
+def test_a_standard_cell_trains_on_the_outer_folds_each_with_its_own_test_fifth(dev_cell, tmp_path):
+    repo = copy_luad_inputs(tmp_path / "repo")
+    base, base_spec, base_dir = build_luad_cell(dev_cell, repo)
+    config, spec, cell_dir = build_luad_cell(dev_cell, repo, strategy="standard")
+
+    assert cell_dir.name == f"{base_dir.name}__std"
+    assert _flag_value(config, "--strategy") == "standard"
+    assert config["data"]["splits_dir"] == base["data"]["splits_dir"].replace("/devcv/", "/standard/")
+    assert spec.record() == {**base_spec.record(), "cell_name": cell_dir.name, "strategy": "standard"}
+
+
+def test_a_partition_the_dev_cells_do_not_declare_is_refused(dev_cell, tmp_path):
     repo = copy_luad_inputs(tmp_path / "repo")
     with pytest.raises(dev_cell.DevCellError, match="strategy"):
-        build_luad_cell(dev_cell, repo, strategy="standard")
+        build_luad_cell(dev_cell, repo, strategy="holdout")

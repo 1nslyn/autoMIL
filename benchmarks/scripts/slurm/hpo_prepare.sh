@@ -3,6 +3,8 @@
 # own artefacts on devcv, devcv_r1 and devcv_r2 (run_experiment --prepare-only),
 # made once before any study starts, so concurrent attempts never race to
 # create them. CPU only; the artefacts go under AUTOBENCH_HPO_BENCH_ROOT.
+# STRATEGIES and ENCODERS (space-separated) override the partitions and the
+# encoders, e.g. STRATEGIES=standard for Phase D's transfer cells.
 #
 # HPO_ENV names the host file that exports HPO_REPO, UV_PROJECT_ENVIRONMENT,
 # AUTOBENCH_HPO_BENCH_ROOT and the cohort roots (no credentials). Submit from
@@ -26,13 +28,15 @@ umask 007
 ARMS=(abmil:abmil clam:clam_mb dtfd:dtfd_mil nnmil:simple_mil)
 for pair in "$@"; do
     dataset=${pair%%:*} task=${pair##*:}
-    for strategy in devcv devcv_r1 devcv_r2; do
-        for arm in "${ARMS[@]}"; do
-            echo "== $dataset $task $strategy ${arm##*:}"
-            "$UV_PROJECT_ENVIRONMENT/bin/python" benchmarks/scripts/run_experiment.py \
-                --dataset "$dataset" --task "$task" --encoder hoptimus1 \
-                --framework "${arm%%:*}" --model "${arm##*:}" --strategy "$strategy" \
-                --seed 42 --n_folds 5 --prepare-only --no_wandb
+    for strategy in ${STRATEGIES:-devcv devcv_r1 devcv_r2}; do
+        for encoder in ${ENCODERS:-hoptimus1}; do
+            for arm in "${ARMS[@]}"; do
+                echo "== $dataset $task $strategy $encoder ${arm##*:}"
+                "$UV_PROJECT_ENVIRONMENT/bin/python" benchmarks/scripts/run_experiment.py \
+                    --dataset "$dataset" --task "$task" --encoder "$encoder" \
+                    --framework "${arm%%:*}" --model "${arm##*:}" --strategy "$strategy" \
+                    --seed 42 --n_folds 5 --prepare-only --no_wandb
+            done
         done
     done
 done
