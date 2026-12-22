@@ -1,5 +1,5 @@
 name: tcga_lgg_hpo
-description: "TCGA-LGG — HPO-distillation development cohort, off the paper roster"
+description: "TCGA-LGG — HPO-distillation study on a paper-roster task (IDH1); never distilled into the book"
 
 paths:
   data_root: "${AUTOBENCH_TCGA_LGG_ROOT}"

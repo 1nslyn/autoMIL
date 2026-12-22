@@ -13,10 +13,12 @@ def gate():
     return load_script("hpo_gate")
 
 
-def _node(node_id: str, parent, desc: str, tags, val: list[float], status: str = "keep") -> dict:
+def _node(node_id: str, parent, desc: str, tags, val: list[float], status: str = "keep",
+          deployed: list[float] | None = None) -> dict:
     return {"id": node_id, "parent_id": parent, "status": status, "description": desc, "techniques": tags,
             "primary_value": sum(val) / len(val),
-            "fold_primary_values": [{"fold_index": i, "primary_value": v} for i, v in enumerate(val)]}
+            "fold_primary_values": [{"fold_index": i, "primary_value": v, "metrics": {"val_auc_smooth": v, "val_auc": d}}
+                                    for i, (v, d) in enumerate(zip(val, deployed or val))]}
 
 
 def _seal(adir: Path, node_id: str, test: list[float]) -> None:
@@ -29,7 +31,8 @@ def _seal(adir: Path, node_id: str, test: list[float]) -> None:
 
 
 def transfer_cell(tmp_path: Path, name: str, *, root_test, md_test, root_val, md_val, label="md",
-                  strategy="standard", arm="abmil", md_status="keep", dataset=None, held_out=None) -> Path:
+                  strategy="standard", arm="abmil", md_status="keep", dataset=None, held_out=None,
+                  md_deployed=None) -> Path:
     cell = tmp_path / name
     adir = cell / "automil"
     adir.mkdir(parents=True)
@@ -40,7 +43,8 @@ def transfer_cell(tmp_path: Path, name: str, *, root_test, md_test, root_val, md
     md_desc = f"md_007: {arm} meta-default without {held_out or dataset}"
     nodes = {"node_0001": _node("node_0001", None, "baseline: native recipe (the root)", ["recipe:baseline"],
                                 root_val),
-             "node_0002": _node("node_0002", "node_0001", md_desc, ["recipe:md_007"], md_val, md_status)}
+             "node_0002": _node("node_0002", "node_0001", md_desc, ["recipe:md_007"], md_val, md_status,
+                                md_deployed)}
     (adir / "graph.json").write_text(json.dumps({"nodes": nodes}))
     _seal(adir, "node_0001", root_test)
     _seal(adir, "node_0002", md_test)
@@ -67,6 +71,28 @@ def test_the_pool_is_the_mean_paired_test_lift_with_the_se_of_its_cells(gate, tm
     assert pool.passed  # 1.5% > 2 x 0.45%
     assert "PASS" in gate.report(cells) and "+1.5%" in gate.report(cells)
     assert cells[0].point == "md_007"
+
+
+def test_the_validation_lift_is_given_smoothed_and_at_the_deployed_epoch(gate, tmp_path):
+    test = {"root_test": [0.7] * 5, "md_test": [0.71] * 4 + [0.72]}
+    cells = [gate.read_cell(transfer_cell(tmp_path, name, root_val=[0.60] * 5, md_val=[0.63] * 5,
+                                          md_deployed=[deployed] * 5, **test))
+             for name, deployed in (("e", 0.60), ("f", 0.58))]
+    (pool,) = gate.pools(cells)
+
+    assert [c.deployed_lift for c in cells] == pytest.approx([0.0, -0.02])
+    assert pool.val_lift == pytest.approx(0.03) and pool.deployed_lift == pytest.approx(-0.01)
+    assert "validation +3.0% smoothed, -1.0% at the deployed epoch" in gate.report(cells)
+
+
+def test_a_fold_without_its_auc_at_the_deployed_epoch_is_refused(gate, tmp_path):
+    cell = transfer_cell(tmp_path, "g", root_test=[0.7] * 5, md_test=[0.71] * 5, root_val=[0.6] * 5, md_val=[0.6] * 5)
+    path = cell / "automil" / "graph.json"
+    graph = json.loads(path.read_text())
+    del graph["nodes"]["node_0002"]["fold_primary_values"][3]["metrics"]["val_auc"]
+    path.write_text(json.dumps(graph))
+    with pytest.raises(gate.GateError, match="val_auc"):
+        gate.read_cell(cell)
 
 
 def test_a_lift_between_one_and_two_se_does_not_pass(gate, tmp_path):

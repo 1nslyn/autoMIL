@@ -21,9 +21,10 @@ def write_study_cell(
     """A study cell whose root scored ``root = (value, se)`` and whose ``attempts`` ran as trials.
 
     Each attempt is ``{"value": float | None, "design": int | None, "lr": float, "status": str,
-    "constants": {...}, "params": {...}, "guard": str}``; a None value or a status outside keep/discard
+    "constants": {...}, "params": {...}, "guard": str, "peak": float}``; a None value or a status outside keep/discard
     leaves the node unscored, ``params`` (knobs of ``DISTRIBUTIONS``) replaces the default draw
-    ``{"lr": lr}``, and a scored attempt's companion guard defaults to ``pass``.
+    ``{"lr": lr}``, a scored attempt's companion guard defaults to ``pass`` and its AUC at the deployed
+    epoch (``peak``) to its value plus 0.01, as the root's.
     """
     cell = root_dir / f"{dataset}__{task}__hoptimus1__{arm}"
     adir = cell / "automil"
@@ -41,7 +42,7 @@ def write_study_cell(
         status = attempt.get("status", "keep")
         nodes[node_id] = {"id": node_id, "parent_id": "node_0001", "status": status,
                           "primary_value": attempt["value"],
-                          "metrics": {} if attempt["value"] is None else {"val_auc": attempt["value"] + 0.01}}
+                          "metrics": {} if attempt["value"] is None else {"val_auc": attempt.get("peak", attempt["value"] + 0.01)}}
         attrs = {"name": f"t{number:03d}", "node_id": node_id,
                  "attempt": {"constants": dict(attempt.get("constants") or {}), "hparams": {"lr": attempt["lr"]}}}
         if attempt.get("design") is not None:

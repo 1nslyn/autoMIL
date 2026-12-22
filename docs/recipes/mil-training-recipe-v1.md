@@ -1,5 +1,8 @@
 # A training recipe for MIL on small cohorts: what 900 attempts found (v1)
 
+Recommendations replaced by [v2](mil-training-recipe-v2.md) on 2026-12-22;
+this file stays as the record of its own cells.
+
 Status: complete as of 2026-10-20. Every development cell is closed and
 the held-out sanity readings of §7 are taken.
 Everything here is validation-only; the held-out readings of the two

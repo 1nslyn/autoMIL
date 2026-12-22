@@ -38,6 +38,21 @@ def test_a_switch_effect_is_the_mean_over_tasks_of_on_minus_off(importance, tabl
     assert effects["EMA_ON"]["se"] == pytest.approx(1.0) and effects["EMA_ON"]["tasks"] == 2
 
 
+def test_a_switch_effect_is_also_given_in_auc_smoothed_and_at_the_deployed_epoch(importance, table, tmp_path):
+    def study(name, smoothed, deployed):
+        attempts = [{"value": 0.70 + (smoothed if on else 0.0), "peak": 0.71 + (deployed if on else 0.0),
+                     "design": index, "lr": 1e-4, "params": {"EMA_ON": on, "lr": 1e-4}}
+                    for index, on in enumerate([True, False] * 2)]
+        return table.load_study(write_study_cell(tmp_path, dataset=name, task="t", arm="abmil", root=(0.70, 0.01),
+                                                 attempts=attempts))
+
+    studies = [study("tcga_a", 0.02, -0.01), study("tcga_b", 0.04, -0.03)]
+    effect = importance.switch_effects(importance.pooled_points(studies, "abmil", 4))["EMA_ON"]
+
+    assert effect["smoothed_auc"] == pytest.approx(0.03) and effect["smoothed_auc_se"] == pytest.approx(0.01)
+    assert effect["deployed_auc"] == pytest.approx(-0.02) and effect["deployed_auc_se"] == pytest.approx(0.01)
+
+
 def test_the_pooled_importance_ranks_the_switch_that_moves_z_and_calls_the_idle_knob_dead(
     importance, table, tmp_path,
 ):

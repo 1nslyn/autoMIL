@@ -2,8 +2,8 @@
 
 Each cell given is a transfer cell (``materialize --label md``): a native root and one ``md_<point>``
 attempt, the meta-default chosen without the cell's cohort. For both nodes the readout reads the per-fold
-test AUC from ``archive/<node>/certify/certify.json`` and the per-fold validation value from the graph and
-pairs them by fold. Cells on the standard outer folds, where each fold tests on its own fifth, pool by
+test AUC from ``archive/<node>/certify/certify.json`` and two per-fold validation values from the graph, the
+smoothed selection score and the AUC at the deployed epoch, and pairs them by fold. Cells on the standard outer folds, where each fold tests on its own fifth, pool by
 (arm, encoder), one cell per task; a pool passes when its mean test lift exceeds twice its pooled SE
 (one-sided). Cells on devcv and its re-score partitions all test on the same held-out fifth, so their fold
 spread is training noise only: they are reported per task, the lift averaged over every fold of every
@@ -26,6 +26,7 @@ from automil.graph import node_fold_primary_values
 
 LABEL = "md"
 TEST_KEY = "auc_roc"
+DEPLOYED_KEY = "val_auc"
 PASS_SE = 2.0
 SCORED = frozenset({"keep", "discard"})
 STANDARD = "standard"
@@ -48,6 +49,7 @@ class CellLift:
     point: str
     test_diffs: tuple[float, ...]
     val_diffs: tuple[float, ...]
+    deployed_diffs: tuple[float, ...]
 
     @property
     def test_lift(self) -> float:
@@ -60,6 +62,10 @@ class CellLift:
     @property
     def val_lift(self) -> float:
         return statistics.fmean(self.val_diffs)
+
+    @property
+    def deployed_lift(self) -> float:
+        return statistics.fmean(self.deployed_diffs)
 
 
 @dataclass(frozen=True)
@@ -82,6 +88,10 @@ class Pool:
         return statistics.fmean(cell.val_lift for cell in self.cells)
 
     @property
+    def deployed_lift(self) -> float:
+        return statistics.fmean(cell.deployed_lift for cell in self.cells)
+
+    @property
     def passed(self) -> bool:
         return self.lift > PASS_SE * self.se
 
@@ -101,6 +111,10 @@ class SameSlides:
     @property
     def val_lift(self) -> float:
         return statistics.fmean(d for cell in self.cells for d in cell.val_diffs)
+
+    @property
+    def deployed_lift(self) -> float:
+        return statistics.fmean(d for cell in self.cells for d in cell.deployed_diffs)
 
 
 def _read_json(path: Path) -> Any:
@@ -133,6 +147,15 @@ def _fold_test(adir: Path, node: Mapping[str, Any]) -> dict[int, float]:
     return values
 
 
+def _fold_deployed(node: Mapping[str, Any], cell: Path) -> dict[int, float]:
+    """The validation AUC of each fold at the epoch whose weights are deployed."""
+    values = {fold["fold_index"]: (fold.get("metrics") or {}).get(DEPLOYED_KEY)
+              for fold in node.get("fold_primary_values") or []}
+    if not values or any(not isinstance(v, (int, float)) or not math.isfinite(v) for v in values.values()):
+        raise GateError(f"{cell}: {node.get('id')} has no finite per-fold {DEPLOYED_KEY}")
+    return values
+
+
 def _paired(a: Mapping[int, float], b: Mapping[int, float], what: str, cell: Path) -> tuple[float, ...]:
     if set(a) != set(b) or len(a) < 2:
         raise GateError(f"{cell}: the {what} folds do not pair ({sorted(a)} vs {sorted(b)})")
@@ -160,6 +183,7 @@ def read_cell(cell: Path) -> CellLift:
         standard=record.get("strategy") == STANDARD, point=point,
         test_diffs=_paired(_fold_test(adir, md), _fold_test(adir, root), "test", cell),
         val_diffs=_paired(val_md, val_root, "validation", cell),
+        deployed_diffs=_paired(_fold_deployed(md, cell), _fold_deployed(root, cell), DEPLOYED_KEY, cell),
     )
 
 
@@ -189,17 +213,21 @@ def _pct(value: float) -> str:
     return f"{value * 100:+.1f}%"
 
 
+def _validation(row: CellLift | Pool | SameSlides) -> str:
+    return f"validation {_pct(row.val_lift)} smoothed, {_pct(row.deployed_lift)} at the deployed epoch"
+
+
 def report(cells: Sequence[CellLift]) -> str:
     lines = []
     for pool in pools(cells):
         lines.append(f"== {pool.arm} {pool.encoder} standard folds: test {_pct(pool.lift)} (SE {pool.se * 100:.1f}%), "
-                     f"validation {_pct(pool.val_lift)}, {len(pool.cells)} tasks: "
+                     f"{_validation(pool)}, {len(pool.cells)} tasks: "
                      f"{'PASS' if pool.passed else 'no pass'}")
         lines += [f"   {cell.task:32s} {cell.point:8s} test {_pct(cell.test_lift)} (SE {cell.test_se * 100:.1f}%)"
-                  f"  validation {_pct(cell.val_lift)}" for cell in pool.cells]
+                  f"  {_validation(cell)}" for cell in pool.cells]
     for group in same_slides(cells):
         lines.append(f"== {group.arm} {group.encoder} {group.task}, {len(group.cells)} partition(s) on one test "
-                     f"fifth: test {_pct(group.lift)}, validation {_pct(group.val_lift)} (no SE: same test slides)")
+                     f"fifth: test {_pct(group.lift)}, {_validation(group)} (no SE: same test slides)")
     return "\n".join(lines)
 
 
@@ -215,7 +243,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"hpo_gate: {exc}", file=sys.stderr)
         return 1
     if args.json:
-        json.dump([{**asdict(cell), "test_lift": cell.test_lift, "test_se": cell.test_se, "val_lift": cell.val_lift}
+        json.dump([{**asdict(cell), "test_lift": cell.test_lift, "test_se": cell.test_se, "val_lift": cell.val_lift,
+                    "deployed_lift": cell.deployed_lift}
                    for cell in cells], sys.stdout)
         print()
     else:

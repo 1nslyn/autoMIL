@@ -6,7 +6,8 @@ Per study: PED-ANOVA importance over every scored attempt (the design and the TP
 anytime curve, the best lift over the root after each submitted attempt (a crash costs one). Per arm, pooled
 over its tasks on the shared design points (value z, the task as a categorical knob): PED-ANOVA and
 fANOVA importance; each switch's effect, the mean z with it on minus off (the design is balanced, so
-this is its main effect) with an SE over tasks; each knob's top-decile spread; and the dead knobs (a switch
+this is its main effect) with an SE over tasks, and the same effect in AUC, on the smoothed selection
+score and at the deployed epoch; each knob's top-decile spread; and the dead knobs (a switch
 whose effect is within 2 SE of zero, any other knob with under 2% importance under both evaluators and
 a top decile spanning its range).
 fANOVA drops the knobs a switch gates (it needs every knob in every trial); PED-ANOVA keeps them.
@@ -56,6 +57,8 @@ class Point:
     """One pooled observation: a shared design point on one task."""
     task: str
     z: float
+    smoothed: float
+    deployed: float | None
     params: Mapping[str, Any]
     distributions: Mapping[str, Any]
 
@@ -97,25 +100,39 @@ def pooled_points(studies: Sequence[Any], arm: str, n_design: int) -> list[Point
             continue
         for index, attempt in sorted(study.design_attempts().items()):
             if index < n_design:
-                points.append(Point(study.task, study.z(attempt), {**attempt.params, TASK_KNOB: study.task},
+                points.append(Point(study.task, study.z(attempt), study.lift(attempt), study.peak_lift(attempt),
+                                    {**attempt.params, TASK_KNOB: study.task},
                                     {**attempt.distributions, TASK_KNOB: task_dist}))
     return points
 
 
+def _switch_effect(points: Sequence[Point], switch: str, field: str) -> tuple[float, float, int] | None:
+    """Mean over tasks of (mean ``field`` on - mean off), its SE over tasks and the task count."""
+    per_task = []
+    for task in sorted({p.task for p in points}):
+        scored = [(p.params.get(switch), getattr(p, field)) for p in points if p.task == task]
+        on = [value for state, value in scored if state is True and value is not None]
+        off = [value for state, value in scored if state is False and value is not None]
+        if on and off:
+            per_task.append(statistics.fmean(on) - statistics.fmean(off))
+    if not per_task:
+        return None
+    se = statistics.stdev(per_task) / math.sqrt(len(per_task)) if len(per_task) > 1 else math.nan
+    return statistics.fmean(per_task), se, len(per_task)
+
+
 def switch_effects(points: Sequence[Point]) -> dict[str, dict[str, float]]:
-    """Per switch: mean over tasks of (mean z on - mean z off), with its SE over tasks."""
-    switches = sorted({knob for p in points for knob in p.params if knob.endswith(SWITCH_SUFFIX)})
+    """Per switch, its effect in z and in AUC, smoothed and at the deployed epoch, each with its SE over tasks."""
     effects = {}
-    for switch in switches:
-        per_task = []
-        for task in sorted({p.task for p in points}):
-            on = [p.z for p in points if p.task == task and p.params.get(switch) is True]
-            off = [p.z for p in points if p.task == task and p.params.get(switch) is False]
-            if on and off:
-                per_task.append(statistics.fmean(on) - statistics.fmean(off))
-        if per_task:
-            se = statistics.stdev(per_task) / math.sqrt(len(per_task)) if len(per_task) > 1 else math.nan
-            effects[switch] = {"effect": statistics.fmean(per_task), "se": se, "tasks": len(per_task)}
+    for switch in sorted({knob for p in points for knob in p.params if knob.endswith(SWITCH_SUFFIX)}):
+        in_z = _switch_effect(points, switch, "z")
+        if in_z is None:
+            continue
+        effects[switch] = {"effect": in_z[0], "se": in_z[1], "tasks": in_z[2]}
+        for field in ("smoothed", "deployed"):
+            in_auc = _switch_effect(points, switch, field)
+            if in_auc is not None:
+                effects[switch] |= {f"{field}_auc": in_auc[0], f"{field}_auc_se": in_auc[1]}
     return effects
 
 
@@ -183,6 +200,8 @@ def report(studies_out: Sequence[Mapping[str, Any]], pooled_out: Sequence[Mappin
         lines.append(f"   PED-ANOVA: {_top(arm['ped_anova'])}")
         lines.append(f"   fANOVA:    {_top(arm['fanova'])}")
         lines += [f"   switch {k}: {v['effect']:+.2f} z (SE {v['se']:.2f}, {v['tasks']} tasks)"
+                  + "".join(f", {field} {_pct(v[f'{field}_auc'])} (SE {v[f'{field}_auc_se'] * 100:.1f}%)"
+                            for field in ("smoothed", "deployed") if f"{field}_auc" in v)
                   for k, v in sorted(arm["switch_effects"].items(), key=lambda kv: -abs(kv[1]["effect"]))]
         lines.append(f"   dead: {', '.join(arm['dead']) or 'none'}")
     for row in studies_out:
